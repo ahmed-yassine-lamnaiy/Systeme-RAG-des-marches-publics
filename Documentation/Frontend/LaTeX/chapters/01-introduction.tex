@@ -1,0 +1,97 @@
+% Généré par md2latex.py à partir de 01-Introduction.md. Ne pas modifier à la main.
+\chapter{Présentation générale du frontend}
+
+\section{Présentation}
+
+Le frontend est une application web monopage (SPA) développée avec React 18 et construite par Vite. Elle constitue l'interface utilisateur de l'assistant RAG dédié aux marchés publics au Maroc. Son code se situe dans le dossier \texttt{Frontend/\allowbreak{}}, et son point d'entrée est \texttt{src/\allowbreak{}main.\allowbreak{}jsx}.
+
+L'utilisateur s'authentifie, crée des \textbf{sessions} (une session représente un marché public), téléverse les documents PDF de ce marché, puis pose des questions en langage naturel. Les réponses sont affichées au format Markdown, accompagnées des sources citées.
+
+\section{Rôle dans le système}
+
+Le frontend est la seule interface utilisateur de l'application. Il ne communique jamais directement avec SQLite, Qdrant ou Ollama : toutes les opérations passent par l'API REST du backend, en JSON, avec un jeton d'authentification transmis dans l'en-tête \texttt{Authorization: Bearer}.
+
+\begin{figure}[H]
+\centering
+\input{figures/fe-01-01}
+\caption{Diagramme : Rôle dans le système}
+\end{figure}
+
+L'URL du backend est lue depuis la variable \texttt{VITE\_\allowbreak{}API\_\allowbreak{}URL} (valeur par défaut \texttt{http:/\allowbreak{}/\allowbreak{}localhost:8000}). Le backend n'accepte les requêtes navigateur que depuis \texttt{http:/\allowbreak{}/\allowbreak{}localhost:5173} et \texttt{http:/\allowbreak{}/\allowbreak{}127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:5173}.
+
+\section{Fonctionnalités principales}
+
+\begin{longtable}{@{}P{0.133\linewidth}P{0.438\linewidth}P{0.358\linewidth}@{}}
+\caption{Tableau : Fonctionnalités principales}\\
+\toprule
+\textbf{Domaine} & \textbf{Fonctionnalité} & \textbf{Détail dans le code} \\
+\midrule
+\endhead
+Authentification & Connexion, création de compte, déconnexion & \texttt{Login\allowbreak{}Page}, \texttt{Auth\allowbreak{}Provider}, \texttt{services/\allowbreak{}api.\allowbreak{}js} \\
+Sessions & Création (mode \texttt{CLASSIC} ou \texttt{GUIDED}), liste, recherche locale, sélection, suppression & \texttt{Sidebar}, \texttt{New\allowbreak{}Session\allowbreak{}Modal}, \texttt{use\allowbreak{}Sessions} \\
+Documents & Glisser-déposer, envoi multiple, file d'attente, annulation, relance, suppression & \texttt{Documents\allowbreak{}Drawer}, \texttt{Upload\allowbreak{}Dropzone}, \texttt{upload\allowbreak{}Engine.\allowbreak{}js} \\
+Questions & Saisie, questions suggérées, réponse Markdown, pastilles de sources & \texttt{Chat\allowbreak{}Workspace}, \texttt{Message\allowbreak{}Input}, \texttt{Answer\allowbreak{}Card}, \texttt{use\allowbreak{}Chat} \\
+Historique & Rechargement des messages persistés de la session & \texttt{use\allowbreak{}Chat}, \texttt{GET /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}messages} \\
+Apparence & Thème clair, sombre ou système & \texttt{Theme\allowbreak{}Context}, \texttt{Theme\allowbreak{}Toggle} \\
+\bottomrule
+\end{longtable}
+
+\section{Stack technologique}
+
+\begin{longtable}{@{}P{0.220\linewidth}P{0.243\linewidth}P{0.467\linewidth}@{}}
+\caption{Tableau : Stack technologique}\\
+\toprule
+\textbf{Technologie} & \textbf{Version déclarée (\texttt{package.\allowbreak{}json})} & \textbf{Rôle dans le frontend} \\
+\midrule
+\endhead
+React / react-dom & \texttt{\textasciicircum{}18.\allowbreak{}3.\allowbreak{}1} & Construction de l'interface par composants et hooks \\
+Vite & \texttt{\textasciicircum{}8.\allowbreak{}3.\allowbreak{}5} & Serveur de développement, compilation de production \\
+@vitejs/plugin-react & \texttt{\textasciicircum{}6.\allowbreak{}1.\allowbreak{}2} & Prise en charge de JSX et du rafraîchissement à chaud \\
+Tailwind CSS & \texttt{\textasciicircum{}3.\allowbreak{}4.\allowbreak{}19} & Styles utilitaires, mode sombre par classe \texttt{dark} \\
+@tailwindcss/typography & \texttt{\textasciicircum{}0.\allowbreak{}5.\allowbreak{}20} & Classes \texttt{prose} du rendu Markdown \\
+PostCSS, Autoprefixer & \texttt{\textasciicircum{}8.\allowbreak{}5.\allowbreak{}32}, \texttt{\textasciicircum{}10.\allowbreak{}6.\allowbreak{}2} & Traitement CSS (\texttt{postcss.\allowbreak{}config.\allowbreak{}js}) \\
+axios & \texttt{\textasciicircum{}1.\allowbreak{}21.\allowbreak{}0} & Client HTTP, intercepteurs de requêtes et de réponses \\
+react-markdown, remark-gfm & \texttt{\textasciicircum{}10.\allowbreak{}1.\allowbreak{}0}, \texttt{\textasciicircum{}4.\allowbreak{}0.\allowbreak{}1} & Rendu Markdown des réponses, tableaux GFM \\
+framer-motion & \texttt{\textasciicircum{}14.\allowbreak{}7.\allowbreak{}0} & Animations (tiroir des documents, modales, apparition des messages) \\
+lucide-react & \texttt{\textasciicircum{}1.\allowbreak{}62.\allowbreak{}0} & Icônes \\
+react-hot-toast & \texttt{\textasciicircum{}2.\allowbreak{}6.\allowbreak{}1} & Notifications (succès, erreurs) \\
+clsx & \texttt{\textasciicircum{}2.\allowbreak{}1.\allowbreak{}1} & Composition conditionnelle des classes (\texttt{utils/\allowbreak{}cn.\allowbreak{}js}) \\
+\bottomrule
+\end{longtable}
+
+Le projet n'utilise ni bibliothèque de routage (pas de \texttt{react-router}), ni bibliothèque de gestion d'état globale (pas de Redux ou Zustand). Les choix de navigation et d'état sont décrits dans les chapitres 2 et 5.
+
+\section{Scripts npm}
+
+\begin{longtable}{@{}P{0.365\linewidth}P{0.565\linewidth}@{}}
+\caption{Tableau : Scripts npm}\\
+\toprule
+\textbf{Commande} & \textbf{Action} \\
+\midrule
+\endhead
+\texttt{npm run dev} & Démarre le serveur Vite sur le port \texttt{5173} \\
+\texttt{npm run build} & Produit la version de production dans \texttt{dist/\allowbreak{}} \\
+\texttt{npm run preview} & Sert localement le contenu de \texttt{dist/\allowbreak{}} \\
+\texttt{node src/\allowbreak{}upload/\allowbreak{}upload\allowbreak{}Engine.\allowbreak{}test.\allowbreak{}mjs} & Exécute les tests du moteur d'upload, sans dépendance supplémentaire \\
+\bottomrule
+\end{longtable}
+
+\section{Notions clés}
+
+\begin{longtable}{@{}P{0.207\linewidth}P{0.723\linewidth}@{}}
+\caption{Tableau : Notions clés}\\
+\toprule
+\textbf{Terme} & \textbf{Signification dans le frontend} \\
+\midrule
+\endhead
+Session & Un marché public. Chaque session possède ses documents et son historique côté backend. \\
+Mode \texttt{CLASSIC} & Téléversement direct, sans phase ni catégorie imposées. \\
+Mode \texttt{GUIDED} & Téléversement en deux temps (préparation puis envoi) avec choix de la phase et de la catégorie. Les questions peuvent être filtrées par phase et catégorie. \\
+Jeton d'accès & Jeton opaque conservé dans \texttt{session\allowbreak{}Storage}, envoyé à chaque requête. \\
+Moteur d'upload & Gestionnaire impératif de la file des fichiers à téléverser (\texttt{Upload\allowbreak{}Engine}). \\
+Source (passage) & Extrait de document renvoyé avec une réponse, affiché sous forme de pastille. \\
+\bottomrule
+\end{longtable}
+
+Pour l'installation et le démarrage, voir le chapitre 7.
+

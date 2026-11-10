@@ -1,0 +1,230 @@
+% Généré par md2latex.py à partir de 06-RAG-Pipeline.md. Ne pas modifier à la main.
+\chapter{Pipeline RAG}
+
+\section{Vue d'ensemble}
+
+Le pipeline RAG est implémenté par \texttt{Answer\allowbreak{}Question\allowbreak{}Use\allowbreak{}Case} (\texttt{application/\allowbreak{}answer\_\allowbreak{}question.\allowbreak{}py}). Il reçoit une question, recherche les passages pertinents dans la collection de la session, puis demande au LLM local une réponse fondée uniquement sur ces passages.
+
+\section{Workflow d'interrogation}
+
+Endpoint : \texttt{POST /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}ask}.
+
+\begin{figure}[H]
+\centering
+\input{figures/be-06-01}
+\caption{Diagramme : Workflow d'interrogation}
+\end{figure}
+
+\subsection{Étapes détaillées}
+
+\begin{longtable}{@{}P{0.097\linewidth}P{0.240\linewidth}P{0.593\linewidth}@{}}
+\caption{Tableau : Workflow d'interrogation}\\
+\toprule
+\textbf{\#} & \textbf{Étape} & \textbf{Détail} \\
+\midrule
+\endhead
+1 & Réception & \texttt{Ask\allowbreak{}Request} : \texttt{question} (au moins 3 caractères), \texttt{phase} et \texttt{category} optionnels. \\
+2 & Authentification & \texttt{get\_\allowbreak{}current\_\allowbreak{}user} (jeton Bearer). \\
+3 & Autorisation & \texttt{get\_\allowbreak{}session\_\allowbreak{}or\_\allowbreak{}404} : la session doit appartenir à l'utilisateur. \\
+4 & Trace de la question & Un \texttt{Message} \texttt{role=user} est enregistré \textbf{avant} la recherche. \\
+5 & Embedding & \texttt{embed\_\allowbreak{}query(question)} avec bge-m3, sans préfixe. \\
+6 & Recherche & \texttt{query\_\allowbreak{}points} dans \texttt{session\_\allowbreak{}<id>}, \texttt{limit=top\_\allowbreak{}k} (5 par défaut), \texttt{with\_\allowbreak{}payload=True}. \\
+7 & Filtrage secondaire & Si \texttt{phase} ou \texttt{category} est fourni, un filtre \texttt{must} est ajouté (voir 6.4). \\
+8 & Seuil & Seuls les passages dont le score est au moins \texttt{SCORE\_\allowbreak{}THRESHOLD} (0,37 par défaut) sont conservés. \\
+9 & Contexte & \texttt{build\_\allowbreak{}user\_\allowbreak{}prompt()} assemble les passages. \\
+10 & Génération & \texttt{Ollama\allowbreak{}LLM.\allowbreak{}generate()} appelle \texttt{POST /\allowbreak{}api/\allowbreak{}chat}. \\
+11 & Évaluation & \texttt{score\_\allowbreak{}confiance} = moyenne des scores retenus, arrondie à 3 décimales. \texttt{est\_\allowbreak{}repondu} vaut \texttt{false} si la réponse contient « je ne sais pas » (insensible à la casse). \\
+12 & Persistance et réponse & Un \texttt{Message} \texttt{role=assistant} est enregistré. La réponse \texttt{Ask\allowbreak{}Response} contient les passages retenus. \\
+\bottomrule
+\end{longtable}
+
+\section{Embeddings et métrique}
+
+\begin{longtable}{@{}P{0.187\linewidth}P{0.743\linewidth}@{}}
+\caption{Tableau : Embeddings et métrique}\\
+\toprule
+\textbf{Élément} & \textbf{Valeur} \\
+\midrule
+\endhead
+Modèle & \texttt{BAAI/\allowbreak{}bge-m3} (embeddings denses) \\
+Dimension & 1024 \\
+Métrique & Similarité cosinus (\texttt{Distance.\allowbreak{}COSINE}). Un score élevé signifie un passage plus proche de la question. \\
+Normalisation & Activée : les vecteurs ont une norme de 1. \\
+Préfixes & Aucun, ni pour la requête ni pour les passages. \\
+\bottomrule
+\end{longtable}
+
+La recherche est uniquement dense. Le mode hybride (dense et sparse) n'est pas implémenté, même si \texttt{Flag\allowbreak{}Embedding} figure dans \texttt{requirements.\allowbreak{}txt}.
+
+\section{Filtrage par utilisateur et par phase}
+
+\begin{itemize}
+\item \textbf{Utilisateur.} Le filtrage par utilisateur n'a pas lieu dans la requête vectorielle : il est garanti en amont. Seule une session appartenant à l'utilisateur est interrogée, et la collection est choisie uniquement à partir du \texttt{session\_\allowbreak{}id} validé.
+\item \textbf{Phase et catégorie.} Les champs optionnels \texttt{phase} et \texttt{category} de la requête sont transformés en filtre Qdrant :
+\end{itemize}
+
+\begin{pycode}
+# infrastructure/vectorstore/qdrant_store.py
+Filter(must=[
+    FieldCondition(key="phase", match=MatchValue(value=phase)),
+    FieldCondition(key="category", match=MatchValue(value=category)),
+])
+\end{pycode}
+
+Les valeurs attendues pour \texttt{phase} sont celles de l'énumération \texttt{Phase} (\texttt{PREPARATION}, \texttt{PUBLICATION}, \texttt{DEPOT}, \texttt{EVALUATION}, \texttt{ATTRIBUTION}), mais l'API ne les valide pas : la valeur doit correspondre à celle enregistrée lors du téléversement. Les valeurs \texttt{category} (par exemple \texttt{CPS}, \texttt{PV}, \texttt{RC}) sont également libres. Un passage dont le payload ne contient pas la valeur demandée est exclu.
+
+\section{Construction du contexte et du prompt}
+
+\subsection{Prompt système (\texttt{SYSTEM\_\allowbreak{}PROMPT})}
+
+Le prompt système, en français, impose les règles suivantes :
+
+\begin{itemize}
+\item répondre \textbf{uniquement} à partir du contexte fourni ;
+\item citer chaque affirmation au format \texttt{[fichier, p.\allowbreak{}X]} ;
+\item traiter un bloc annoté \texttt{TABLE} comme des données tabulaires en Markdown ;
+\item répondre exactement « Je ne sais pas d'après les documents fournis. » si l'information est absente ;
+\item ne jamais inventer de montant, de nom, de date ou de référence.
+\end{itemize}
+
+\subsection{Prompt utilisateur}
+
+\texttt{build\_\allowbreak{}user\_\allowbreak{}prompt()} produit le texte suivant :
+
+\begin{textcode}
+CONTEXTE :
+[marche_cps.pdf, p.4] (TABLE)
+| Lot | Désignation | Montant |
+|---|---|---|
+...
+
+---
+
+[marche_cps.pdf, p.7]
+Le délai d'exécution est fixé à ...
+
+QUESTION : <question de l'utilisateur>
+
+RÉPONSE (avec citations [fichier, p.X]) :
+\end{textcode}
+
+Chaque passage est précédé de son en-tête \texttt{[fichier, p.\allowbreak{}X]}, suivi de son type entre parenthèses lorsqu'il est connu. Les passages sont séparés par \texttt{---}.
+
+\section{Chemin de refus}
+
+Si aucun passage n'atteint le seuil, le backend :
+
+\begin{enumerate}[start=1]
+\item n'appelle \textbf{pas} le LLM ;
+\item retourne \texttt{est\_\allowbreak{}repondu=false}, \texttt{score\_\allowbreak{}confiance=0.\allowbreak{}0}, \texttt{passages=[]} et le texte \texttt{Je ne sais pas d'après les documents fournis.\allowbreak{}} ;
+\item enregistre cette réponse dans l'historique.
+\end{enumerate}
+
+\section{Appel du LLM local (\texttt{Ollama\allowbreak{}LLM})}
+
+\subsection{Requête}
+
+\texttt{POST \{OLLAMA\_\allowbreak{}BASE\_\allowbreak{}URL\}/\allowbreak{}api/\allowbreak{}chat} avec le corps suivant :
+
+\begin{jsoncode}
+{
+  "model": "llama3.2:3b",
+  "stream": false,
+  "keep_alive": "30m",
+  "options": {"temperature": 0.1, "num_predict": 1024, "num_ctx": 8192},
+  "messages": [
+    {"role": "system", "content": "<SYSTEM_PROMPT>"},
+    {"role": "user", "content": "<prompt utilisateur>"}
+  ]
+}
+\end{jsoncode}
+
+\begin{longtable}{@{}P{0.108\linewidth}P{0.168\linewidth}P{0.159\linewidth}P{0.495\linewidth}@{}}
+\caption{Tableau : Appel du LLM local (`OllamaLLM`)}\\
+\toprule
+\textbf{Paramètre} & \textbf{Variable} & \textbf{Valeur par défaut} & \textbf{Effet} \\
+\midrule
+\endhead
+\texttt{temperature} & \texttt{OLLAMA\_\allowbreak{}TEMPERATURE} & 0.1 & Réponses peu variables \\
+\texttt{num\_\allowbreak{}predict} & \texttt{OLLAMA\_\allowbreak{}NUM\_\allowbreak{}PREDICT} & 1024 & Longueur maximale de la réponse \\
+\texttt{num\_\allowbreak{}ctx} & \texttt{OLLAMA\_\allowbreak{}NUM\_\allowbreak{}CTX} & 8192 & Taille de la fenêtre de contexte. Explicite, car la valeur par défaut d'Ollama tronquerait le prompt RAG. \\
+\texttt{keep\_\allowbreak{}alive} & \texttt{OLLAMA\_\allowbreak{}KEEP\_\allowbreak{}ALIVE} & \texttt{30m} & Durée de maintien du modèle en mémoire \\
+Timeout & \texttt{OLLAMA\_\allowbreak{}TIMEOUT\_\allowbreak{}S} & 300 s & Délai de lecture. La connexion a un délai fixe de 5 s. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Gestion des erreurs}
+
+\begin{longtable}{@{}P{0.266\linewidth}P{0.332\linewidth}P{0.332\linewidth}@{}}
+\caption{Tableau : Appel du LLM local (`OllamaLLM`)}\\
+\toprule
+\textbf{Situation} & \textbf{Traitement} & \textbf{Résultat HTTP} \\
+\midrule
+\endhead
+Connexion refusée ou délai de connexion dépassé & Une nouvelle tentative après 1 s (\texttt{tenacity}, 2 tentatives au total) & \texttt{503} après échec \\
+Délai de génération dépassé & Aucune nouvelle tentative (une génération complète serait relancée) & \texttt{503} \\
+Autre erreur de transport & Aucune nouvelle tentative & \texttt{503} \\
+Modèle absent (HTTP 404) & — & \texttt{503} avec la commande \texttt{ollama pull <modèle>} \\
+Erreur HTTP 400 et plus & — & \texttt{503} avec le code et les 200 premiers caractères de la réponse \\
+Réponse non JSON ou contenu vide & — & \texttt{503} \\
+\bottomrule
+\end{longtable}
+
+Les erreurs de ce tableau sont toutes des \texttt{LLMUnavailable\allowbreak{}Error}, convertie en \texttt{503} par la route \texttt{ask}.
+
+\subsection{Préchauffage et disponibilité}
+
+\begin{itemize}
+\item \texttt{is\_\allowbreak{}ready()} appelle \texttt{GET /\allowbreak{}api/\allowbreak{}tags} (délai de 3 s) et vérifie la présence du modèle, avec ou sans le suffixe \texttt{:latest}.
+\item \texttt{warm\_\allowbreak{}up()} appelle \texttt{POST /\allowbreak{}api/\allowbreak{}generate} sans prompt pour charger le modèle au démarrage (voir 2.4).
+\end{itemize}
+
+\section{Persistance de l'historique}
+
+\begin{itemize}
+\item La question est enregistrée avant la recherche. \textbf{En cas d'erreur du LLM, la question reste donc dans l'historique sans réponse associée.}
+\item La réponse, y compris le refus, est enregistrée en tant que \texttt{Message} \texttt{role=assistant}.
+\item \texttt{GET /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}messages} retourne l'ensemble, dans l'ordre chronologique.
+\end{itemize}
+
+\section{Réponse retournée}
+
+\begin{jsoncode}
+{
+  "reponse": "Le délai d'exécution est de 90 jours calendaires [marche_cps.pdf, p.7].",
+  "est_repondu": true,
+  "score_confiance": 0.612,
+  "passages": [
+    {
+      "texte": "Le délai d'exécution est fixé à quatre-vingt-dix jours calendaires...",
+      "nom_fichier": "marche_cps.pdf",
+      "page": 7,
+      "position": 23,
+      "score": 0.648,
+      "element_type": "PARAGRAPH",
+      "phase": "PREPARATION",
+      "category": "CPS"
+    }
+  ]
+}
+\end{jsoncode}
+
+Les valeurs ci-dessus sont des exemples de forme : elles ne correspondent à aucun document réel.
+
+\section{Paramètres de recherche}
+
+\begin{longtable}{@{}P{0.389\linewidth}P{0.255\linewidth}P{0.286\linewidth}@{}}
+\caption{Tableau : Paramètres de recherche}\\
+\toprule
+\textbf{Paramètre} & \textbf{Variable} & \textbf{Valeur par défaut} \\
+\midrule
+\endhead
+Nombre de passages (\texttt{top\_\allowbreak{}k}) & \texttt{TOP\_\allowbreak{}K} & 5 \\
+Seuil de similarité & \texttt{SCORE\_\allowbreak{}THRESHOLD} & 0.37 \\
+Taille des chunks & \texttt{CHUNK\_\allowbreak{}SIZE} & 800 \\
+Chevauchement & \texttt{CHUNK\_\allowbreak{}OVERLAP} & 150 \\
+\bottomrule
+\end{longtable}
+
+Le seuil de 0,37 est fixé par défaut dans \texttt{Settings} et dans le constructeur de \texttt{Answer\allowbreak{}Question\allowbreak{}Use\allowbreak{}Case}. Il est calibré pour la métrique cosinus utilisée par la collection.
+

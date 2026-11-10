@@ -1,0 +1,20 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.481}{%
+\begin{tikzpicture}[
+  nd/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  dm/.style={draw=primary, fill=white, diamond, align=center, font=\footnotesize, inner sep=1pt},
+  st/.style={circle, fill=primary, inner sep=2.5pt},
+  arr/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[nd] (nA) at (0.00,0.00) {DELETE /\allowbreak{}sessions/\allowbreak{}\{id\}};
+\node[nd] (nB) at (5.37,0.00) {Suppression de la \\ collection Qdrant};
+\node[nd] (nC) at (10.74,0.00) {Suppression de \\ data/\allowbreak{}raw/\allowbreak{}session\_id/\allowbreak{}};
+\node[nd] (nD) at (16.11,0.00) {DELETE sessions dans \\ SQLite};
+\node[nd] (nE) at (21.48,0.00) {Cascade : documents, \\ chunks, messages};
+\node[nd] (nF) at (26.85,0.00) {204 No Content};
+\draw[arr] (nA) -- (nB);
+\draw[arr] (nB) -- (nC);
+\draw[arr] (nC) -- (nD);
+\draw[arr] (nD) -- (nE);
+\draw[arr] (nE) -- (nF);
+\end{tikzpicture}}

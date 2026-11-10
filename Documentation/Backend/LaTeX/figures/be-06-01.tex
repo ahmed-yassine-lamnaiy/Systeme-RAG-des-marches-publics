@@ -1,0 +1,59 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.750}{%
+\begin{tikzpicture}[
+  ph/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  ll/.style={dashed, draw=black!40},
+  ma/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  mr/.style={->, >=stealth, dashed, draw=black!70, line width=0.5pt},
+  ml/.style={font=\scriptsize, align=center, inner sep=1pt},
+  bl/.style={font=\tiny\itshape, text=primary, anchor=west}]
+\node[ph, text width=2.25cm] (hnFE) at (1.70,-0.43) {Frontend};
+\draw[ll] (1.70,-1.12) -- (1.70,-14.57);
+\node[ph, text width=2.25cm] (hnAPI) at (4.25,-0.43) {routes/\allowbreak{}ask.py};
+\draw[ll] (4.25,-1.12) -- (4.25,-14.57);
+\node[ph, text width=2.25cm] (hnAQ) at (6.80,-0.43) {Answer\-Question\-Use\-Case};
+\draw[ll] (6.80,-1.12) -- (6.80,-14.57);
+\node[ph, text width=2.25cm] (hnMR) at (9.35,-0.43) {Sqlite\-Message\-Repository};
+\draw[ll] (9.35,-1.12) -- (9.35,-14.57);
+\node[ph, text width=2.25cm] (hnEM) at (11.90,-0.61) {Hugging\-Face\-Embedder \\ (bge-m3)};
+\draw[ll] (11.90,-1.12) -- (11.90,-14.57);
+\node[ph, text width=2.25cm] (hnQD) at (14.45,-0.43) {Qdrant\-Session\-Vector\-Store};
+\draw[ll] (14.45,-1.12) -- (14.45,-14.57);
+\node[ph, text width=2.25cm] (hnLLM) at (17.00,-0.43) {Ollama\-LLM};
+\draw[ll] (17.00,-1.12) -- (17.00,-14.57);
+\node[ph, text width=2.25cm] (hnOL) at (19.55,-0.61) {Ollama \\ (llama3.2:3b)};
+\draw[ll] (19.55,-1.12) -- (19.55,-14.57);
+\node[ml, anchor=south, text width=2.30cm] at (2.98,-1.58) {POST \\ /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}ask \\ \{question, \\ phase?, \\ category?\}};
+\draw[ma] (1.70,-1.62) -- (4.25,-1.62);
+\node[ml, anchor=south, text width=2.30cm] at (5.53,-2.90) {execute(session.id, \\ question, \\ phase, \\ category)};
+\draw[ma] (4.25,-2.94) -- (6.80,-2.94);
+\node[ml, anchor=south, text width=2.30cm] at (8.07,-4.02) {add(Message \\ role=user)};
+\draw[ma] (6.80,-4.06) -- (9.35,-4.06);
+\node[ml, anchor=south, text width=4.85cm] at (9.35,-4.74) {embed\_query(question) : \\ vecteur 1024 dim.};
+\draw[ma] (6.80,-4.78) -- (11.90,-4.78);
+\node[ml, anchor=south, text width=7.40cm] at (10.62,-5.46) {search(session\_id, vecteur, top\_k=5, \\ phase, category)};
+\draw[ma] (6.80,-5.50) -- (14.45,-5.50);
+\node[ml, anchor=south, text width=7.40cm] at (10.62,-6.18) {Passage[] avec score cosinus};
+\draw[mr] (14.45,-6.22) -- (6.80,-6.22);
+\node[bl] at (0.05,-6.74) {alt : aucun passage pertinent};
+\node[ml, anchor=south, text width=2.30cm] at (8.07,-7.20) {add(Message \\ role=assistant, \\ refus)};
+\draw[ma] (6.80,-7.24) -- (9.35,-7.24);
+\node[ml, anchor=south, text width=2.30cm] at (5.53,-8.12) {Reponse(est\_repondu=false, \\ score=0.0)};
+\draw[mr] (6.80,-8.16) -- (4.25,-8.16);
+\node[bl] at (0.05,-8.88) {else : passages pertinents};
+\node[ml, anchor=south, text width=9.95cm] at (11.90,-9.34) {generate(SYSTEM\_PROMPT, user\_prompt)};
+\draw[ma] (6.80,-9.38) -- (17.00,-9.38);
+\node[ml, anchor=south, text width=2.30cm] at (18.27,-9.86) {POST \\ /\allowbreak{}api/\allowbreak{}chat \\ (stream=false)};
+\draw[ma] (17.00,-9.90) -- (19.55,-9.90);
+\node[ml, anchor=south, text width=2.30cm] at (18.27,-10.78) {message.content};
+\draw[mr] (19.55,-10.82) -- (17.00,-10.82);
+\node[ml, anchor=south, text width=9.95cm] at (11.90,-11.30) {texte};
+\draw[mr] (17.00,-11.34) -- (6.80,-11.34);
+\node[ml, anchor=south, text width=2.30cm] at (8.07,-11.82) {add(Message \\ role=assistant)};
+\draw[ma] (6.80,-11.86) -- (9.35,-11.86);
+\node[ml, anchor=south, text width=2.30cm] at (5.53,-12.54) {Reponse};
+\draw[mr] (6.80,-12.58) -- (4.25,-12.58);
+\node[ml, anchor=south, text width=2.30cm] at (2.98,-13.21) {200 \\ Ask\-Response \\ \{reponse, \\ est\_repondu, \\ score\_confiance, \\ passages[]\}};
+\draw[mr] (4.25,-13.25) -- (1.70,-13.25);
+\end{tikzpicture}
+}

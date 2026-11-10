@@ -1,0 +1,33 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{1.000}{%
+\begin{tikzpicture}[
+  ph/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  ll/.style={dashed, draw=black!40},
+  ma/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  mr/.style={->, >=stealth, dashed, draw=black!70, line width=0.5pt},
+  ml/.style={font=\scriptsize, align=center, inner sep=1pt},
+  bl/.style={font=\tiny\itshape, text=primary, anchor=west}]
+\node[ph, text width=2.70cm] (hnR) at (1.70,-0.43) {routes/\allowbreak{}sessions.py};
+\draw[ll] (1.70,-0.76) -- (1.70,-6.33);
+\node[ph, text width=2.70cm] (hnS) at (4.70,-0.43) {Session\-Service};
+\draw[ll] (4.70,-0.76) -- (4.70,-6.33);
+\node[ph, text width=2.70cm] (hnDB) at (7.70,-0.43) {Sqlite\-Session\-Repository};
+\draw[ll] (7.70,-0.76) -- (7.70,-6.33);
+\node[ph, text width=2.70cm] (hnQ) at (10.70,-0.43) {Qdrant\-Session\-Vector\-Store};
+\draw[ll] (10.70,-0.76) -- (10.70,-6.33);
+\node[ml, anchor=south, text width=2.75cm] at (3.20,-1.22) {create(user.id, \\ reference, \\ mode)};
+\draw[ma] (1.70,-1.26) -- (4.70,-1.26);
+\node[ml, anchor=south, text width=2.75cm] at (6.20,-2.14) {create(Session) \\ : INSERT \\ sessions};
+\draw[ma] (4.70,-2.18) -- (7.70,-2.18);
+\node[ml, anchor=south, text width=5.75cm] at (7.70,-3.06) {create\_collection(session.id)};
+\draw[ma] (4.70,-3.10) -- (10.70,-3.10);
+\node[bl] at (0.05,-3.62) {alt : succès};
+\node[ml, anchor=south, text width=2.75cm] at (3.20,-4.08) {Session};
+\draw[mr] (4.70,-4.12) -- (1.70,-4.12);
+\node[bl] at (0.05,-4.64) {else : échec Qdrant};
+\node[ml, anchor=south, text width=2.75cm] at (6.20,-5.10) {delete(session.id) \\ : compensation};
+\draw[ma] (4.70,-5.14) -- (7.70,-5.14);
+\node[ml, anchor=south, text width=2.75cm] at (3.20,-5.82) {exception};
+\draw[mr] (4.70,-5.86) -- (1.70,-5.86);
+\end{tikzpicture}
+}

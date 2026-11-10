@@ -1,0 +1,154 @@
+% Généré par md2latex.py à partir de 04-Authentication.md. Ne pas modifier à la main.
+\chapter{Authentification et sessions}
+
+Ce chapitre décrit deux notions distinctes qui portent le même nom dans l'API :
+
+\begin{itemize}
+\item la \textbf{session d'authentification}, représentée par un jeton d'accès (section 4.1 à 4.4) ;
+\item la \textbf{session de marché}, qui regroupe les documents d'un marché public (section 4.5).
+\end{itemize}
+
+\section{Création des comptes (inscription)}
+
+Endpoint : \texttt{POST /\allowbreak{}auth/\allowbreak{}register} (public).
+
+\begin{enumerate}[start=1]
+\item \textbf{Réception} du corps JSON \texttt{Register\allowbreak{}Request} : \texttt{username} (regex \texttt{\textasciicircum{}[A-Za-z0-9.\allowbreak{}\_\allowbreak{}-]\{3,32\}\$}) et \texttt{password} (8 à 128 caractères).
+\item \textbf{Validation} par Pydantic. Une valeur invalide renvoie \texttt{422}.
+\item \textbf{Contrôle de la politique} : si \texttt{AUTH\_\allowbreak{}ALLOW\_\allowbreak{}REGISTRATION=false}, \texttt{Registration\allowbreak{}Disabled\allowbreak{}Error} est levée et la réponse est \texttt{403}.
+\item \textbf{Normalisation} du nom : \texttt{strip()} puis \texttt{lower()} (\texttt{normalize\_\allowbreak{}username()}). \texttt{Alice} et \texttt{alice} désignent le même compte.
+\item \textbf{Hachage} du mot de passe avec Argon2id (\texttt{Argon2\allowbreak{}Password\allowbreak{}Hasher.\allowbreak{}hash()}).
+\item \textbf{Insertion} de la ligne \texttt{users}. Un doublon déclenche \texttt{Username\allowbreak{}Taken\allowbreak{}Error}, converti en \texttt{409}.
+\item \textbf{Réponse} \texttt{201 Created} avec \texttt{User\allowbreak{}Response} (\texttt{id}, \texttt{username}). Aucun jeton n'est émis : le client doit appeler \texttt{/\allowbreak{}auth/\allowbreak{}login}.
+\end{enumerate}
+
+\section{Connexion}
+
+Endpoint : \texttt{POST /\allowbreak{}auth/\allowbreak{}login} (public).
+
+\begin{figure}[H]
+\centering
+\input{figures/be-04-01}
+\caption{Diagramme : Connexion}
+\end{figure}
+
+\subsection{Étapes détaillées}
+
+\begin{longtable}{@{}P{0.217\linewidth}P{0.713\linewidth}@{}}
+\caption{Tableau : Connexion}\\
+\toprule
+\textbf{Étape} & \textbf{Détail} \\
+\midrule
+\endhead
+Réception & \texttt{Login\allowbreak{}Request} : \texttt{username} 1 à 64 caractères, \texttt{password} 1 à 128 caractères. La validation est volontairement souple pour ne pas révéler la politique de création. \\
+Anti brute-force & \texttt{\_\allowbreak{}ensure\_\allowbreak{}not\_\allowbreak{}locked()} compte les échecs de la fenêtre glissante \texttt{AUTH\_\allowbreak{}LOCKOUT\_\allowbreak{}MINUTES} (15 par défaut). Au seuil \texttt{AUTH\_\allowbreak{}MAX\_\allowbreak{}FAILED\_\allowbreak{}LOGINS} (5 par défaut), la requête est refusée \textbf{même si le mot de passe est correct}. \\
+Recherche & \texttt{get\_\allowbreak{}by\_\allowbreak{}username()} sur le nom normalisé. \\
+Vérification & Pour un compte inconnu, un hash factice est vérifié afin que le temps de réponse soit comparable. Le même message d'erreur est renvoyé dans les deux cas. \\
+Rehash & Si \texttt{check\_\allowbreak{}needs\_\allowbreak{}rehash()} est vrai, le hash est recalculé avec les paramètres courants et enregistré. \\
+Purge & Les jetons expirés sont supprimés (\texttt{purge\_\allowbreak{}expired}). \\
+Émission & \texttt{secrets.\allowbreak{}token\_\allowbreak{}urlsafe(32)} produit un jeton brut d'environ 256 bits. Seul son SHA-256 est enregistré dans \texttt{auth\_\allowbreak{}tokens}. \\
+Réponse & \texttt{Token\allowbreak{}Response} : \texttt{access\_\allowbreak{}token}, \texttt{token\_\allowbreak{}type} (\texttt{bearer}), \texttt{expires\_\allowbreak{}at} (UTC explicite, suffixe \texttt{Z}), \texttt{user}. \\
+\bottomrule
+\end{longtable}
+
+\begin{quote}
+\textbf{Portée du compteur d'échecs.} Le compteur est en mémoire, par processus, et réinitialisé au redémarrage. Il n'est pas partagé entre plusieurs workers Uvicorn ; le script de lancement utilise un seul worker.
+\end{quote}
+
+\section{Utilisation et vérification du jeton}
+
+Toute route protégée attend l'en-tête :
+
+\begin{httpcode}
+Authorization: Bearer <access_token>
+\end{httpcode}
+
+Vérification (\texttt{get\_\allowbreak{}current\_\allowbreak{}user()} puis \texttt{Auth\allowbreak{}Service.\allowbreak{}authenticate()}) :
+
+\begin{enumerate}[start=1]
+\item Absence ou schéma différent de \texttt{Bearer} : \texttt{401} avec \texttt{WWW-Authenticate: Bearer}.
+\item Calcul de \texttt{sha256(jeton)} et lecture de \texttt{auth\_\allowbreak{}tokens}.
+\item Jeton absent : \texttt{None}, donc \texttt{401}.
+\item Jeton expiré (\texttt{expires\_\allowbreak{}at <= now}) : la ligne est supprimée, puis \texttt{401}.
+\item Jeton valide : retour de l'utilisateur propriétaire (\texttt{users.\allowbreak{}get()}).
+\end{enumerate}
+
+Un jeton ne peut être utilisé que par son propriétaire. Il n'existe pas de jeton de rafraîchissement : à l'expiration, l'utilisateur doit se reconnecter. La durée est fixée par \texttt{AUTH\_\allowbreak{}TOKEN\_\allowbreak{}TTL\_\allowbreak{}MINUTES} (480 minutes par défaut, soit 8 heures).
+
+\section{Cycle de vie d'un jeton d'accès}
+
+\begin{figure}[H]
+\centering
+\input{figures/be-04-02}
+\caption{Diagramme : Cycle de vie d'un jeton d'accès}
+\end{figure}
+
+\begin{longtable}{@{}P{0.252\linewidth}P{0.678\linewidth}@{}}
+\caption{Tableau : Cycle de vie d'un jeton d'accès}\\
+\toprule
+\textbf{Événement} & \textbf{Effet} \\
+\midrule
+\endhead
+Émission & Ligne créée avec \texttt{created\_\allowbreak{}at}, \texttt{expires\_\allowbreak{}at = now + TTL}. \\
+Requête authentifiée & Vérification de \texttt{expires\_\allowbreak{}at}. Aucune prolongation : la durée est fixe. \\
+\texttt{POST /\allowbreak{}auth/\allowbreak{}logout} & Suppression de la ligne. Le jeton devient inutilisable immédiatement. L'opération est idempotente. \\
+Expiration & Refus au prochain usage (\texttt{401}). La ligne est supprimée à ce moment. \\
+Purge & \texttt{purge\_\allowbreak{}expired\_\allowbreak{}tokens()} au démarrage, et \texttt{purge\_\allowbreak{}expired(now)} à chaque connexion réussie. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Logout}
+
+\texttt{POST /\allowbreak{}auth/\allowbreak{}logout} exige un jeton valide (\texttt{get\_\allowbreak{}bearer\_\allowbreak{}token} et \texttt{get\_\allowbreak{}current\_\allowbreak{}user}), puis révoque ce jeton. La réponse est \texttt{204 No Content}.
+
+\subsection{Profil}
+
+\texttt{GET /\allowbreak{}auth/\allowbreak{}me} retourne \texttt{User\allowbreak{}Response} (\texttt{id}, \texttt{username}) pour le jeton fourni.
+
+\section{Cycle de vie d'une session de marché}
+
+Une session de marché (table \texttt{sessions}, collection \texttt{session\_\allowbreak{}<id>}, dossier \texttt{data/\allowbreak{}raw/\allowbreak{}<id>/\allowbreak{}}) est créée et supprimée sur deux systèmes indépendants : SQLite et Qdrant. Il n'existe pas de transaction distribuée. La cohérence est assurée par une compensation à la création et par un ordre de suppression sûr.
+
+\subsection{Création}
+
+Endpoint : \texttt{POST /\allowbreak{}sessions} (\texttt{Session\allowbreak{}Create} : \texttt{reference} non vide, \texttt{mode} \texttt{CLASSIC} ou \texttt{GUIDED}).
+
+\begin{figure}[H]
+\centering
+\input{figures/be-04-03}
+\caption{Diagramme : Cycle de vie d'une session de marché}
+\end{figure}
+
+\subsection{Consultation et liste}
+
+\begin{itemize}
+\item \texttt{GET /\allowbreak{}sessions} retourne uniquement les sessions de l'utilisateur (\texttt{list\_\allowbreak{}by\_\allowbreak{}user}), triées par date de création décroissante.
+\item \texttt{GET /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}} passe par \texttt{get\_\allowbreak{}session\_\allowbreak{}or\_\allowbreak{}404} : une session d'autrui donne \texttt{404}.
+\end{itemize}
+
+\subsection{Suppression}
+
+Endpoint : \texttt{DELETE /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}} (\texttt{204}).
+
+Ordre imposé par \texttt{Session\allowbreak{}Service.\allowbreak{}delete()} :
+
+\begin{enumerate}[start=1]
+\item \textbf{Qdrant} : \texttt{delete\_\allowbreak{}collection(session\_\allowbreak{}id)}. Une erreur réelle est propagée et \textbf{SQLite n'est pas modifié} : la session reste intacte et la suppression peut être réessayée.
+\item \textbf{Fichiers} : \texttt{delete\_\allowbreak{}session(session\_\allowbreak{}id)} supprime \texttt{data/\allowbreak{}raw/\allowbreak{}<session\_\allowbreak{}id>/\allowbreak{}}.
+\item \textbf{SQLite} : suppression de la ligne \texttt{sessions}. Les cascades suppriment documents, chunks et messages.
+\end{enumerate}
+
+La route convertit toute erreur en \texttt{500 Échec de suppression de la session .\allowbreak{}.\allowbreak{}.\allowbreak{} État conservé, réessayez.\allowbreak{}}
+
+\section{Isolation côté session}
+
+Chaque route qui porte un \texttt{session\_\allowbreak{}id} obtient la session via \texttt{get\_\allowbreak{}session\_\allowbreak{}or\_\allowbreak{}404}, qui vérifie l'appartenance à l'utilisateur courant (voir 3.2). Le même contrôle s'applique à \texttt{documents}, \texttt{ask} et \texttt{messages}.
+
+\section{Journalisation et sécurité des jetons}
+
+\begin{itemize}
+\item Le jeton brut n'apparaît ni en base, ni dans les logs. Les logs \texttt{auth\_\allowbreak{}service} mentionnent uniquement le nom d'utilisateur normalisé.
+\item Le client doit conserver le jeton côté frontend (le frontend utilise \texttt{token\allowbreak{}Store.\allowbreak{}js}).
+\item Une fuite de la base ne permet pas de rejouer un jeton : seul son hash est stocké.
+\end{itemize}
+

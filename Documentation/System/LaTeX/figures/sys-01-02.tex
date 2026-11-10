@@ -1,0 +1,33 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{1.000}{%
+\begin{tikzpicture}[
+  nd/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  dm/.style={draw=primary, fill=white, diamond, align=center, font=\footnotesize, inner sep=1pt},
+  st/.style={circle, fill=primary, inner sep=2.5pt},
+  arr/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[nd] (nFE) at (0.00,-0.39) {Frontend};
+\node[nd] (nAUTH) at (-2.76,-1.85) {auth};
+\node[nd] (nDOC) at (0.00,-1.85) {documents};
+\node[nd] (nASK) at (2.77,-1.85) {ask};
+\node[nd] (nING) at (-1.35,-3.33) {Ingestion};
+\node[nd] (nRAG) at (1.42,-3.33) {RAG};
+\node[nd] (nPDF) at (-5.40,-4.79) {Parsing PDF, OCR};
+\node[nd] (nEMB) at (-2.04,-4.79) {bge-m3};
+\node[nd] (nVEC) at (0.66,-4.79) {Qdrant};
+\node[nd] (nMETA) at (3.36,-4.79) {SQLite};
+\node[nd] (nLLM) at (6.06,-4.79) {Ollama};
+\draw[arr] (nFE) -- node[el] {1. POST /auth/login} (nAUTH);
+\draw[arr] (nFE) -- node[el] {2. POST /sessions/\{id\}/documents} (nDOC);
+\draw[arr] (nFE) -- node[el] {3. POST /sessions/\{id\}/ask} (nASK);
+\draw[arr] (nDOC) -- (nING);
+\draw[arr] (nASK) -- (nRAG);
+\draw[arr] (nING) -- (nPDF);
+\draw[arr] (nING) -- (nEMB);
+\draw[arr] (nING) -- (nVEC);
+\draw[arr] (nING) -- (nMETA);
+\draw[arr] (nRAG) -- (nEMB);
+\draw[arr] (nRAG) -- (nVEC);
+\draw[arr] (nRAG) -- (nLLM);
+\draw[arr] (nRAG) -- (nMETA);
+\end{tikzpicture}}

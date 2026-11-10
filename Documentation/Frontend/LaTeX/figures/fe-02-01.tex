@@ -1,0 +1,42 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{1.000}{%
+\begin{tikzpicture}[
+  nd/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  dm/.style={draw=primary, fill=white, diamond, align=center, font=\footnotesize, inner sep=1pt},
+  st/.style={circle, fill=primary, inner sep=2.5pt},
+  arr/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[nd] (nM) at (0.00,-0.59) {main.jsx \\ React.Strict\-Mode};
+\node[nd] (nTP) at (0.00,-2.27) {Theme\-Provider};
+\node[nd] (nAP) at (0.00,-3.75) {Auth\-Provider};
+\node[nd] (nAPP) at (0.00,-5.42) {App \\ garde d'authentification};
+\node[nd] (nSP) at (-3.26,-7.31) {Full\-Screen\-Spinner};
+\node[nd] (nLP) at (0.25,-7.31) {Login\-Page};
+\node[nd] (nUP) at (3.51,-7.31) {Upload\-Provider \\ key = user.id};
+\node[nd] (nAA) at (0.00,-8.99) {Authenticated\-App};
+\node[nd] (nSB) at (-3.51,-10.88) {Sidebar \\ sessions, recherche, \\ User\-Menu};
+\node[nd] (nES) at (0.34,-10.88) {Empty\-State};
+\node[nd] (nCW) at (3.85,-10.88) {Chat\-Workspace \\ key = session.id};
+\node[nd] (nHD) at (-4.95,-12.78) {Header};
+\node[nd] (nCA) at (-2.25,-12.78) {Chat\-Area};
+\node[nd] (nMI) at (0.78,-12.78) {Message\-Input};
+\node[nd] (nDD) at (4.37,-12.78) {Documents\-Drawer};
+\node[nd] (nUD) at (-1.67,-14.25) {Upload\-Dropzone};
+\node[nd] (nDI) at (1.84,-14.25) {Document\-Item};
+\draw[arr] (nM) -- (nTP);
+\draw[arr] (nTP) -- (nAP);
+\draw[arr] (nAP) -- (nAPP);
+\draw[arr] (nAPP) -- node[el] {status = checking} (nSP);
+\draw[arr] (nAPP) -- node[el] {status = anonymous} (nLP);
+\draw[arr] (nAPP) -- node[el] {status = authenticated} (nUP);
+\draw[arr] (nUP) -- (nAA);
+\draw[arr] (nAA) -- (nSB);
+\draw[arr] (nAA) -- node[el] {aucune session active} (nES);
+\draw[arr] (nAA) -- node[el] {session active} (nCW);
+\draw[arr] (nCW) -- (nHD);
+\draw[arr] (nCW) -- (nCA);
+\draw[arr] (nCW) -- (nMI);
+\draw[arr] (nCW) -- (nDD);
+\draw[arr] (nDD) -- (nUD);
+\draw[arr] (nDD) -- (nDI);
+\end{tikzpicture}}

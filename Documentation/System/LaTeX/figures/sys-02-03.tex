@@ -1,0 +1,51 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.725}{%
+\begin{tikzpicture}[
+  nd/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  dm/.style={draw=primary, fill=white, diamond, align=center, font=\footnotesize, inner sep=1pt},
+  st/.style={circle, fill=primary, inner sep=2.5pt},
+  arr/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[nd] (nA) at (0.00,-0.59) {Utilisateur choisit un \\ ou plusieurs PDF};
+\node[dm] (nB) at (0.00,-2.96) {Validation locale \\ PDF, taille, doublon};
+\node[nd] (nB1) at (-2.60,-5.33) {Message d'erreur dans la \\ file};
+\node[nd] (nC) at (2.69,-5.33) {Upload\-Engine : file, au \\ plus 2 envois};
+\node[nd] (nD) at (0.00,-7.64) {POST \\ /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}documents \\ multipart : file, phase, \\ category};
+\node[dm] (nE) at (0.00,-10.80) {Backend : Content-Type \\ application/\allowbreak{}pdf \\ et fichier non vide};
+\node[nd] (nE1) at (-2.69,-13.96) {400 renvoyé au frontend};
+\node[nd] (nF) at (2.61,-13.96) {Enregistrement : \\ SHA-256, fichier disque, \\ nombre de pages, statut \\ recu};
+\node[nd] (nG) at (0.00,-16.07) {Statut en\_traitement};
+\node[nd] (nH) at (0.00,-17.74) {Extraction : texte, \\ tableaux, OCR};
+\node[nd] (nI) at (0.00,-19.63) {Découpage en chunks \\ typés};
+\node[nd] (nJ) at (0.00,-21.52) {Embeddings bge-m3, 1024 \\ dimensions};
+\node[nd] (nK) at (0.00,-23.62) {Upsert dans la \\ collection session\_id de \\ Qdrant};
+\node[nd] (nL) at (-2.60,-25.93) {INSERT des chunks dans \\ SQLite};
+\node[nd] (nM) at (-2.69,-28.03) {Statut indexe};
+\node[nd] (nN) at (-2.69,-29.92) {201 : document\_id, \\ session\_id, statut};
+\node[nd] (nO) at (0.00,-31.81) {Frontend : libellé \\ Indexé, ajout à la liste};
+\node[nd] (nS) at (2.52,-25.93) {Saga : suppression \\ Qdrant, fichiers, ligne \\ documents};
+\node[nd] (nR) at (1.75,-28.03) {Erreur renvoyée : 422 ou \\ 500};
+\node[nd] (nT) at (2.18,-29.92) {Frontend : statut error, \\ bouton Réessayer};
+\draw[arr] (nA) -- (nB);
+\draw[arr] (nB) -- node[el] {rejet} (nB1);
+\draw[arr] (nB) -- node[el] {accepté} (nC);
+\draw[arr] (nC) -- (nD);
+\draw[arr] (nD) -- (nE);
+\draw[arr] (nE) -- node[el] {non} (nE1);
+\draw[arr] (nE) -- node[el] {oui} (nF);
+\draw[arr] (nF) -- (nG);
+\draw[arr] (nG) -- (nH);
+\draw[arr] (nH) -- (nI);
+\draw[arr] (nI) -- (nJ);
+\draw[arr] (nJ) -- (nK);
+\draw[arr] (nK) -- (nL);
+\draw[arr] (nL) -- (nM);
+\draw[arr] (nM) -- (nN);
+\draw[arr] (nN) -- (nO);
+\draw[arr, dashed] (nF) -- node[el] {échec} (nS);
+\draw[arr, dashed] (nH) -- node[el] {échec} (nS);
+\draw[arr, dashed] (nJ) -- node[el] {échec} (nS);
+\draw[arr, dashed] (nK) -- node[el] {échec} (nS);
+\draw[arr] (nS) -- (nR);
+\draw[arr] (nR) -- (nT);
+\end{tikzpicture}}

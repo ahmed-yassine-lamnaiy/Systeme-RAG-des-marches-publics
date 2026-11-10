@@ -1,0 +1,59 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.750}{%
+\begin{tikzpicture}[
+  ph/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  ll/.style={dashed, draw=black!40},
+  ma/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  mr/.style={->, >=stealth, dashed, draw=black!70, line width=0.5pt},
+  ml/.style={font=\scriptsize, align=center, inner sep=1pt},
+  bl/.style={font=\tiny\itshape, text=primary, anchor=west}]
+\node[ph, text width=2.25cm] (hnU) at (1.70,-0.43) {Utilisateur};
+\draw[ll] (1.70,-1.12) -- (1.70,-14.37);
+\node[ph, text width=2.25cm] (hnFE) at (4.25,-0.43) {Frontend};
+\draw[ll] (4.25,-1.12) -- (4.25,-14.37);
+\node[ph, text width=2.25cm] (hnAPI) at (6.80,-0.43) {Route ask};
+\draw[ll] (6.80,-1.12) -- (6.80,-14.37);
+\node[ph, text width=2.25cm] (hnAQ) at (9.35,-0.43) {Answer\-Question\-Use\-Case};
+\draw[ll] (9.35,-1.12) -- (9.35,-14.37);
+\node[ph, text width=2.25cm] (hnEM) at (11.90,-0.43) {bge-m3};
+\draw[ll] (11.90,-1.12) -- (11.90,-14.37);
+\node[ph, text width=2.25cm] (hnQD) at (14.45,-0.61) {Qdrant \\ session\_id};
+\draw[ll] (14.45,-1.12) -- (14.45,-14.37);
+\node[ph, text width=2.25cm] (hnLLM) at (17.00,-0.43) {Ollama};
+\draw[ll] (17.00,-1.12) -- (17.00,-14.37);
+\node[ph, text width=2.25cm] (hnDB) at (19.55,-0.43) {SQLite};
+\draw[ll] (19.55,-1.12) -- (19.55,-14.37);
+\node[ml, anchor=south, text width=2.30cm] at (2.98,-1.58) {saisie d'une \\ question, au \\ moins 3 \\ caractères};
+\draw[ma] (1.70,-1.62) -- (4.25,-1.62);
+\node[ml, anchor=south, text width=2.30cm] at (5.53,-2.70) {POST \\ /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}ask \\ \{ question, \\ phase?, \\ category? \}};
+\draw[ma] (4.25,-2.74) -- (6.80,-2.74);
+\node[ml, anchor=south, text width=2.30cm] at (8.07,-4.02) {execute(session\_id, \\ question, \\ phase, \\ category)};
+\draw[ma] (6.80,-4.06) -- (9.35,-4.06);
+\node[ml, anchor=south, text width=9.95cm] at (14.45,-5.14) {INSERT messages (role user)};
+\draw[ma] (9.35,-5.18) -- (19.55,-5.18);
+\node[ml, anchor=south, text width=2.30cm] at (10.62,-5.66) {embed\_query(question)};
+\draw[ma] (9.35,-5.70) -- (11.90,-5.70);
+\node[ml, anchor=south, text width=4.85cm] at (11.90,-6.18) {query\_points, top\_k 5, \\ filtres phase et category};
+\draw[ma] (9.35,-6.22) -- (14.45,-6.22);
+\node[ml, anchor=south, text width=4.85cm] at (11.90,-6.90) {passages avec score cosinus};
+\draw[mr] (14.45,-6.94) -- (9.35,-6.94);
+\node[bl] at (0.05,-7.46) {alt : aucun passage retenu};
+\node[ml, anchor=south, text width=9.95cm] at (14.45,-7.92) {INSERT messages (role assistant, refus)};
+\draw[ma] (9.35,-7.96) -- (19.55,-7.96);
+\node[ml, anchor=south, text width=2.30cm] at (8.07,-8.44) {est\_repondu \\ false};
+\draw[mr] (9.35,-8.48) -- (6.80,-8.48);
+\node[bl] at (0.05,-9.20) {else : passages retenus};
+\node[ml, anchor=south, text width=7.40cm] at (13.18,-9.66) {generate(SYSTEM\_PROMPT, prompt \\ utilisateur)};
+\draw[ma] (9.35,-9.70) -- (17.00,-9.70);
+\node[ml, anchor=south, text width=7.40cm] at (13.18,-10.38) {texte de la réponse};
+\draw[mr] (17.00,-10.42) -- (9.35,-10.42);
+\node[ml, anchor=south, text width=9.95cm] at (14.45,-10.90) {INSERT messages (role assistant)};
+\draw[ma] (9.35,-10.94) -- (19.55,-10.94);
+\node[ml, anchor=south, text width=2.30cm] at (8.07,-11.42) {reponse, \\ passages, \\ score\_confiance};
+\draw[mr] (9.35,-11.46) -- (6.80,-11.46);
+\node[ml, anchor=south, text width=2.30cm] at (5.53,-12.49) {200 \\ Ask\-Response};
+\draw[mr] (6.80,-12.53) -- (4.25,-12.53);
+\node[ml, anchor=south, text width=2.30cm] at (2.98,-13.21) {Markdown et \\ pastilles de \\ sources, ou \\ message de \\ refus};
+\draw[mr] (4.25,-13.25) -- (1.70,-13.25);
+\end{tikzpicture}
+}

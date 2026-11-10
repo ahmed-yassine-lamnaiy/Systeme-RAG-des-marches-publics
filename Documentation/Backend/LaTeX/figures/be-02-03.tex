@@ -1,0 +1,28 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.962}{%
+\begin{tikzpicture}[
+  nd/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  dm/.style={draw=primary, fill=white, diamond, align=center, font=\footnotesize, inner sep=1pt},
+  st/.style={circle, fill=primary, inner sep=2.5pt},
+  arr/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[nd] (nrx95xauth) at (0.00,8.25) {auth};
+\node[nd] (nrx95xsessions) at (0.00,6.98) {sessions};
+\node[nd] (nrx95xdocuments) at (0.00,5.71) {documents};
+\node[nd] (nrx95xask) at (0.00,4.45) {ask};
+\node[nd] (nrx95xmessages) at (0.00,3.17) {messages};
+\node[nd] (ndb) at (0.00,1.91) {(SQLite repositories)};
+\node[nd] (nqdrant) at (0.00,0.64) {qdrant\_store};
+\node[nd] (nollama) at (0.00,-0.64) {ollama\_llm};
+\node[nd] (nembed) at (0.00,-1.91) {embedder};
+\node[nd] (npdf) at (0.00,-3.17) {pdf\_parser + chunker};
+\node[nd] (nfiles) at (0.00,-4.45) {disk\_file\_store};
+\node[nd] (nargon) at (0.00,-5.71) {password\_hasher};
+\node[nd] (nRoutes) at (0.00,-6.98) {Routes};
+\node[nd] (nApplication) at (5.37,0.00) {Application};
+\node[nd] (nDomain) at (10.74,0.00) {Domain};
+\node[nd] (nInfrastructure) at (0.00,-8.25) {Infrastructure};
+\draw[arr] (nRoutes) -- (nApplication);
+\draw[arr] (nApplication) -- (nDomain);
+\draw[arr] (nInfrastructure) -- (nDomain);
+\end{tikzpicture}}

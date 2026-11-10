@@ -1,0 +1,527 @@
+% Généré par md2latex.py à partir de 07-REST-API.md. Ne pas modifier à la main.
+\chapter{Documentation de l'API REST}
+
+\section{Présentation générale}
+
+\begin{longtable}{@{}P{0.291\linewidth}P{0.639\linewidth}@{}}
+\caption{Tableau : Présentation générale}\\
+\toprule
+\textbf{Élément} & \textbf{Valeur} \\
+\midrule
+\endhead
+URL de base & \texttt{http:/\allowbreak{}/\allowbreak{}127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:8000} (lancement par \texttt{scripts/\allowbreak{}run\_\allowbreak{}offline.\allowbreak{}sh}) ou \texttt{http:/\allowbreak{}/\allowbreak{}localhost:8000} (le frontend utilise \texttt{VITE\_\allowbreak{}API\_\allowbreak{}URL}, défaut \texttt{http:/\allowbreak{}/\allowbreak{}localhost:8000}) \\
+Préfixes des routes & \texttt{/\allowbreak{}auth}, \texttt{/\allowbreak{}sessions}, \texttt{/\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}}, \texttt{/\allowbreak{}health} \\
+Format & JSON (\texttt{application/\allowbreak{}json}), sauf l'upload de document en \texttt{multipart/\allowbreak{}form-data} \\
+Authentification & En-tête \texttt{Authorization: Bearer <access\_\allowbreak{}token>} sur toutes les routes sauf \texttt{/\allowbreak{}auth/\allowbreak{}register}, \texttt{/\allowbreak{}auth/\allowbreak{}login} et \texttt{/\allowbreak{}health} \\
+Dates & Datetimes sans suffixe (UTC naïf), sauf \texttt{expires\_\allowbreak{}at} qui porte le suffixe \texttt{Z} \\
+Documentation interactive & \texttt{GET /\allowbreak{}docs} (Swagger UI), \texttt{GET /\allowbreak{}openapi.\allowbreak{}json} (générés par FastAPI) \\
+CORS & Origines autorisées : \texttt{http:/\allowbreak{}/\allowbreak{}localhost:5173} et \texttt{http:/\allowbreak{}/\allowbreak{}127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:5173}, avec identifiants \\
+\bottomrule
+\end{longtable}
+
+\subsection{Format des erreurs}
+
+Les erreurs métier renvoient :
+
+\begin{jsoncode}
+{ "detail": "Session introuvable: 3f6c2a1e-8b7d-4c1a-9e2f-5d4b3a2c1f00" }
+\end{jsoncode}
+
+Les erreurs de validation Pydantic renvoient \texttt{422} avec la structure standard de FastAPI (\texttt{detail} est une liste décrivant \texttt{loc}, \texttt{msg} et \texttt{type}). Les réponses \texttt{401} incluent l'en-tête \texttt{WWW-Authenticate: Bearer}.
+
+\subsection{Identifiants d'exemple}
+
+Les identifiants et jetons dans les exemples ci-dessous sont fictifs.
+
+\section{Récapitulatif des endpoints}
+
+\begin{longtable}{@{}P{0.074\linewidth}P{0.074\linewidth}P{0.356\linewidth}P{0.074\linewidth}P{0.279\linewidth}P{0.074\linewidth}@{}}
+\caption{Tableau : Récapitulatif des endpoints}\\
+\toprule
+\textbf{\#} & \textbf{Méthode} & \textbf{URL} & \textbf{Auth} & \textbf{Description} & \textbf{Succès} \\
+\midrule
+\endhead
+1 & POST & \texttt{/\allowbreak{}auth/\allowbreak{}register} & Non & Création d'un compte & \texttt{201} \\
+2 & POST & \texttt{/\allowbreak{}auth/\allowbreak{}login} & Non & Émission d'un jeton & \texttt{200} \\
+3 & POST & \texttt{/\allowbreak{}auth/\allowbreak{}logout} & Oui & Révocation du jeton courant & \texttt{204} \\
+4 & GET & \texttt{/\allowbreak{}auth/\allowbreak{}me} & Oui & Profil de l'utilisateur courant & \texttt{200} \\
+5 & POST & \texttt{/\allowbreak{}sessions} & Oui & Création d'une session de marché & \texttt{201} \\
+6 & GET & \texttt{/\allowbreak{}sessions} & Oui & Liste des sessions de l'utilisateur & \texttt{200} \\
+7 & GET & \texttt{/\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}} & Oui & Détail d'une session & \texttt{200} \\
+8 & DELETE & \texttt{/\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}} & Oui & Suppression d'une session & \texttt{204} \\
+9 & POST & \texttt{/\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}documents} & Oui & Téléversement et ingestion d'un PDF & \texttt{201} \\
+10 & GET & \texttt{/\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}documents} & Oui & Liste des documents d'une session & \texttt{200} \\
+11 & DELETE & \texttt{/\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}documents/\allowbreak{}\{document\_\allowbreak{}id\}} & Oui & Suppression d'un document & \texttt{204} \\
+12 & POST & \texttt{/\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}ask} & Oui & Question RAG sur une session & \texttt{200} \\
+13 & GET & \texttt{/\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}messages} & Oui & Historique d'une session & \texttt{200} \\
+14 & GET & \texttt{/\allowbreak{}health} & Non & État du service et du LLM & \texttt{200} \\
+\bottomrule
+\end{longtable}
+
+\medskip\hrule\medskip
+
+\section{Documentation des endpoints}
+
+\subsection{\texttt{POST /\allowbreak{}auth/\allowbreak{}register}}
+
+\begin{itemize}
+\item \textbf{Description.} Crée un compte. Aucun jeton n'est émis.
+\item \textbf{Authentification.} Non.
+\item \textbf{Corps.} \texttt{Register\allowbreak{}Request}
+\end{itemize}
+
+\begin{longtable}{@{}P{0.114\linewidth}P{0.114\linewidth}P{0.701\linewidth}@{}}
+\caption{Tableau : Documentation des endpoints}\\
+\toprule
+\textbf{Champ} & \textbf{Type} & \textbf{Contrainte} \\
+\midrule
+\endhead
+\texttt{username} & string & Obligatoire. Regex \texttt{\textasciicircum{}[A-Za-z0-9.\allowbreak{}\_\allowbreak{}-]\{3,32\}\$}. Insensible à la casse. \\
+\texttt{password} & string & Obligatoire. 8 à 128 caractères. \\
+\bottomrule
+\end{longtable}
+
+\begin{jsoncode}
+{ "username": "alice.benali", "password": "motdepasse-solide" }
+\end{jsoncode}
+
+\begin{itemize}
+\item \textbf{Réponse \texttt{201}} : \texttt{User\allowbreak{}Response}
+\end{itemize}
+
+\begin{jsoncode}
+{ "id": "7b1e4c2d-0f3a-4d8e-9a6b-2c5f1e9d8a71", "username": "alice.benali" }
+\end{jsoncode}
+
+\begin{itemize}
+\item \textbf{Codes HTTP} : \texttt{201} créé ; \texttt{403} inscription désactivée (\texttt{AUTH\_\allowbreak{}ALLOW\_\allowbreak{}REGISTRATION=false}) ; \texttt{409} nom déjà utilisé ; \texttt{422} validation.
+\end{itemize}
+
+\subsection{\texttt{POST /\allowbreak{}auth/\allowbreak{}login}}
+
+\begin{itemize}
+\item \textbf{Description.} Vérifie les identifiants et émet un jeton d'accès.
+\item \textbf{Authentification.} Non.
+\item \textbf{Corps.} \texttt{Login\allowbreak{}Request} : \texttt{username} (1 à 64 caractères), \texttt{password} (1 à 128 caractères).
+\end{itemize}
+
+\begin{jsoncode}
+{ "username": "alice.benali", "password": "motdepasse-solide" }
+\end{jsoncode}
+
+\begin{itemize}
+\item \textbf{Réponse \texttt{200}} : \texttt{Token\allowbreak{}Response}
+\end{itemize}
+
+\begin{jsoncode}
+{
+  "access_token": "q7Yx1Lk9PzR2vT8mNcW3eH0sJdA5bF6gU4iO-kVtXyE",
+  "token_type": "bearer",
+  "expires_at": "2026-11-05T19:12:44.318204Z",
+  "user": { "id": "7b1e4c2d-0f3a-4d8e-9a6b-2c5f1e9d8a71", "username": "alice.benali" }
+}
+\end{jsoncode}
+
+\begin{itemize}
+\item \textbf{Codes HTTP} : \texttt{200} ; \texttt{401} identifiants invalides (message identique pour un compte inconnu et un mot de passe faux) ; \texttt{429} trop de tentatives ; \texttt{422} validation.
+\end{itemize}
+
+\subsection{\texttt{POST /\allowbreak{}auth/\allowbreak{}logout}}
+
+\begin{itemize}
+\item \textbf{Description.} Révoque le jeton utilisé pour la requête.
+\item \textbf{Authentification.} Oui.
+\item \textbf{Corps.} Aucun.
+\item \textbf{Réponse \texttt{204}} : corps vide.
+\item \textbf{Codes HTTP} : \texttt{204} ; \texttt{401} jeton absent, invalide ou expiré.
+\end{itemize}
+
+\subsection{\texttt{GET /\allowbreak{}auth/\allowbreak{}me}}
+
+\begin{itemize}
+\item \textbf{Description.} Retourne le profil de l'utilisateur propriétaire du jeton.
+\item \textbf{Authentification.} Oui.
+\item \textbf{Réponse \texttt{200}} : \texttt{User\allowbreak{}Response}
+\end{itemize}
+
+\begin{jsoncode}
+{ "id": "7b1e4c2d-0f3a-4d8e-9a6b-2c5f1e9d8a71", "username": "alice.benali" }
+\end{jsoncode}
+
+\begin{itemize}
+\item \textbf{Codes HTTP} : \texttt{200} ; \texttt{401}.
+\end{itemize}
+
+\subsection{\texttt{POST /\allowbreak{}sessions}}
+
+\begin{itemize}
+\item \textbf{Description.} Crée une session de marché pour l'utilisateur courant. Crée la collection Qdrant de la session (avec compensation SQLite en cas d'échec).
+\item \textbf{Authentification.} Oui.
+\item \textbf{Corps.} \texttt{Session\allowbreak{}Create}
+\end{itemize}
+
+\begin{longtable}{@{}P{0.182\linewidth}P{0.163\linewidth}P{0.585\linewidth}@{}}
+\caption{Tableau : Documentation des endpoints}\\
+\toprule
+\textbf{Champ} & \textbf{Type} & \textbf{Contrainte} \\
+\midrule
+\endhead
+\texttt{reference} & string & Obligatoire, au moins 1 caractère \\
+\texttt{mode} & string & \texttt{CLASSIC} (défaut) ou \texttt{GUIDED} \\
+\bottomrule
+\end{longtable}
+
+\begin{jsoncode}
+{ "reference": "AO-2026-0142 Travaux de voirie", "mode": "CLASSIC" }
+\end{jsoncode}
+
+\begin{itemize}
+\item \textbf{Réponse \texttt{201}} : \texttt{Session\allowbreak{}Response}
+\end{itemize}
+
+\begin{jsoncode}
+{
+  "session_id": "3f6c2a1e-8b7d-4c1a-9e2f-5d4b3a2c1f00",
+  "reference": "AO-2026-0142 Travaux de voirie",
+  "mode": "CLASSIC",
+  "created_at": "2026-11-05T10:12:44.318204",
+  "updated_at": "2026-11-05T10:12:44.318204"
+}
+\end{jsoncode}
+
+\begin{itemize}
+\item \textbf{Codes HTTP} : \texttt{201} ; \texttt{401} ; \texttt{422} validation ; \texttt{500} échec de création Qdrant (« collection Qdrant indisponible ? »), la session SQLite a été supprimée.
+\end{itemize}
+
+\subsection{\texttt{GET /\allowbreak{}sessions}}
+
+\begin{itemize}
+\item \textbf{Description.} Liste les sessions de l'utilisateur, de la plus récente à la plus ancienne.
+\item \textbf{Authentification.} Oui.
+\item \textbf{Réponse \texttt{200}} : tableau de \texttt{Session\allowbreak{}Response}.
+\item \textbf{Codes HTTP} : \texttt{200} ; \texttt{401}.
+\end{itemize}
+
+\subsection{\texttt{GET /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}}}
+
+\begin{itemize}
+\item \textbf{Description.} Retourne une session possédée par l'utilisateur.
+\item \textbf{Authentification.} Oui.
+\item \textbf{Paramètres de chemin.} \texttt{session\_\allowbreak{}id} (UUID).
+\item \textbf{Réponse \texttt{200}} : \texttt{Session\allowbreak{}Response}.
+\item \textbf{Codes HTTP} : \texttt{200} ; \texttt{401} ; \texttt{404} session inexistante \textbf{ou} appartenant à un autre utilisateur.
+\end{itemize}
+
+\subsection{\texttt{DELETE /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}}}
+
+\begin{itemize}
+\item \textbf{Description.} Supprime la session : collection Qdrant, dossier de fichiers, puis ligne SQLite (cascade sur documents, chunks et messages). Voir 4.5.
+\item \textbf{Authentification.} Oui.
+\item \textbf{Réponse \texttt{204}} : corps vide.
+\item \textbf{Codes HTTP} : \texttt{204} ; \texttt{401} ; \texttt{404} ; \texttt{500} échec Qdrant, session conservée et réessayable.
+\end{itemize}
+
+\subsection{\texttt{POST /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}documents}}
+
+\begin{itemize}
+\item \textbf{Description.} Téléverse un PDF et lance l'ingestion synchrone (extraction, OCR si nécessaire, chunking, embeddings, indexation). Voir chapitre 5.
+\item \textbf{Authentification.} Oui.
+\item \textbf{Corps.} \texttt{multipart/\allowbreak{}form-data}
+\end{itemize}
+
+\begin{longtable}{@{}P{0.104\linewidth}P{0.104\linewidth}P{0.139\linewidth}P{0.582\linewidth}@{}}
+\caption{Tableau : Documentation des endpoints}\\
+\toprule
+\textbf{Champ} & \textbf{Type} & \textbf{Obligatoire} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{file} & fichier & Oui & PDF. Le \texttt{Content-Type} doit être \texttt{application/\allowbreak{}pdf}. \\
+\texttt{phase} & string & Non & Phase du marché, utilisée comme filtre (ex. \texttt{PREPARATION}) \\
+\texttt{category} & string & Non & Catégorie du document, utilisée comme filtre (ex. \texttt{CPS}) \\
+\bottomrule
+\end{longtable}
+
+\begin{itemize}
+\item \textbf{Réponse \texttt{201}} : \texttt{Document\allowbreak{}Upload\allowbreak{}Response}
+\end{itemize}
+
+\begin{jsoncode}
+{
+  "document_id": "c9a0d4f1-2e7b-4b3c-8d5e-6f1a2b3c4d5e",
+  "session_id": "3f6c2a1e-8b7d-4c1a-9e2f-5d4b3a2c1f00",
+  "statut": "indexe"
+}
+\end{jsoncode}
+
+\begin{itemize}
+\item \textbf{Codes HTTP} : \texttt{201} ; \texttt{400} type non PDF (« Seuls les PDF sont acceptés. ») ou fichier vide ; \texttt{401} ; \texttt{404} session ; \texttt{422} erreur de valeur levée par le traitement ; \texttt{500} échec du traitement (« Échec du traitement du document. »), ressources annulées par la Saga.
+\end{itemize}
+
+\subsection{\texttt{GET /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}documents}}
+
+\begin{itemize}
+\item \textbf{Description.} Liste les documents de la session.
+\item \textbf{Réponse \texttt{200}} : tableau de \texttt{Document\allowbreak{}Summary}
+\end{itemize}
+
+\begin{jsoncode}
+[
+  {
+    "id": "c9a0d4f1-2e7b-4b3c-8d5e-6f1a2b3c4d5e",
+    "nom_fichier": "cahier_des_charges.pdf",
+    "statut": "indexe",
+    "nb_pages": 34,
+    "phase": "PREPARATION",
+    "category": "CPS"
+  }
+]
+\end{jsoncode}
+
+\begin{itemize}
+\item \textbf{Codes HTTP} : \texttt{200} ; \texttt{401} ; \texttt{404}.
+\end{itemize}
+
+\subsection{\texttt{DELETE /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}documents/\allowbreak{}\{document\_\allowbreak{}id\}}}
+
+\begin{itemize}
+\item \textbf{Description.} Supprime un document : points Qdrant du document, dossier de fichier, puis ligne SQLite (cascade sur les chunks).
+\item \textbf{Réponse \texttt{204}} : corps vide.
+\item \textbf{Codes HTTP} : \texttt{204} ; \texttt{401} ; \texttt{404} session ou document introuvable dans cette session ; \texttt{500} échec Qdrant, document conservé.
+\end{itemize}
+
+\subsection{\texttt{POST /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}ask}}
+
+\begin{itemize}
+\item \textbf{Description.} Pose une question sur la session. Voir chapitre 6.
+\item \textbf{Authentification.} Oui.
+\item \textbf{Corps.} \texttt{Ask\allowbreak{}Request}
+\end{itemize}
+
+\begin{longtable}{@{}P{0.142\linewidth}P{0.142\linewidth}P{0.646\linewidth}@{}}
+\caption{Tableau : Documentation des endpoints}\\
+\toprule
+\textbf{Champ} & \textbf{Type} & \textbf{Contrainte} \\
+\midrule
+\endhead
+\texttt{question} & string & Obligatoire, au moins 3 caractères \\
+\texttt{phase} & string & Facultatif. Filtre sur le payload \texttt{phase}. \\
+\texttt{category} & string & Facultatif. Filtre sur le payload \texttt{category}. \\
+\bottomrule
+\end{longtable}
+
+\begin{jsoncode}
+{ "question": "Quel est le montant de la caution provisoire ?", "phase": "PREPARATION", "category": "RC" }
+\end{jsoncode}
+
+\begin{itemize}
+\item \textbf{Réponse \texttt{200}} : \texttt{Ask\allowbreak{}Response}
+\end{itemize}
+
+\begin{jsoncode}
+{
+  "reponse": "La caution provisoire est fixée à 20 000 DH [rc_reglement.pdf, p.3].",
+  "est_repondu": true,
+  "score_confiance": 0.641,
+  "passages": [
+    {
+      "texte": "Caution provisoire : 20 000 DH (vingt mille dirhams).",
+      "nom_fichier": "rc_reglement.pdf",
+      "page": 3,
+      "position": 11,
+      "score": 0.663,
+      "element_type": "KEY_VALUE",
+      "phase": "PREPARATION",
+      "category": "RC"
+    }
+  ]
+}
+\end{jsoncode}
+
+Lorsque aucun passage n'est pertinent :
+
+\begin{jsoncode}
+{
+  "reponse": "Je ne sais pas d'après les documents fournis.",
+  "est_repondu": false,
+  "score_confiance": 0.0,
+  "passages": []
+}
+\end{jsoncode}
+
+\begin{itemize}
+\item \textbf{Codes HTTP} : \texttt{200} ; \texttt{401} ; \texttt{404} session ; \texttt{422} question de moins de 3 caractères ; \texttt{500} erreur inattendue ; \texttt{503} LLM local indisponible, délai dépassé ou réponse vide (le message indique la cause, par exemple \texttt{ollama pull}).
+\end{itemize}
+
+\subsection{\texttt{GET /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}messages}}
+
+\begin{itemize}
+\item \textbf{Description.} Historique complet de la session, dans l'ordre chronologique.
+\item \textbf{Réponse \texttt{200}} : tableau de \texttt{Message\allowbreak{}Response}
+\end{itemize}
+
+\begin{jsoncode}
+[
+  {
+    "id": "0e5d9a7c-3b1f-4e2a-b8c6-7d9e0f1a2b3c",
+    "role": "user",
+    "content": "Quel est le montant de la caution provisoire ?",
+    "created_at": "2026-11-05T10:20:01.112233"
+  },
+  {
+    "id": "a4f8b2c1-6d3e-4f5a-9b7c-8e0d1f2a3b4c",
+    "role": "assistant",
+    "content": "La caution provisoire est fixée à 20 000 DH [rc_reglement.pdf, p.3].",
+    "created_at": "2026-11-05T10:20:03.487610"
+  }
+]
+\end{jsoncode}
+
+\begin{itemize}
+\item \textbf{Codes HTTP} : \texttt{200} ; \texttt{401} ; \texttt{404}.
+\end{itemize}
+
+\subsection{\texttt{GET /\allowbreak{}health}}
+
+\begin{itemize}
+\item \textbf{Description.} Vérifie l'état du service. Route publique, qui n'interroge pas Qdrant.
+\item \textbf{Réponse \texttt{200}} : \texttt{Health\allowbreak{}Response}
+\end{itemize}
+
+\begin{jsoncode}
+{ "status": "ok", "model": "llama3.2:3b", "llm_provider": "ollama", "llm_ready": true }
+\end{jsoncode}
+
+\begin{itemize}
+\item \textbf{Codes HTTP} : \texttt{200} (même si \texttt{llm\_\allowbreak{}ready} vaut \texttt{false}).
+\end{itemize}
+
+\medskip\hrule\medskip
+
+\section{Schémas de données (Pydantic)}
+
+\begin{longtable}{@{}P{0.268\linewidth}P{0.662\linewidth}@{}}
+\caption{Tableau : Schémas de données (Pydantic)}\\
+\toprule
+\textbf{Schéma} & \textbf{Champs} \\
+\midrule
+\endhead
+\texttt{Register\allowbreak{}Request} & \texttt{username}, \texttt{password} \\
+\texttt{Login\allowbreak{}Request} & \texttt{username}, \texttt{password} \\
+\texttt{User\allowbreak{}Response} & \texttt{id}, \texttt{username} \\
+\texttt{Token\allowbreak{}Response} & \texttt{access\_\allowbreak{}token}, \texttt{token\_\allowbreak{}type}, \texttt{expires\_\allowbreak{}at}, \texttt{user} \\
+\texttt{Session\allowbreak{}Create} & \texttt{reference}, \texttt{mode} \\
+\texttt{Session\allowbreak{}Response} & \texttt{session\_\allowbreak{}id}, \texttt{reference}, \texttt{mode}, \texttt{created\_\allowbreak{}at}, \texttt{updated\_\allowbreak{}at} \\
+\texttt{Document\allowbreak{}Upload\allowbreak{}Response} & \texttt{document\_\allowbreak{}id}, \texttt{session\_\allowbreak{}id}, \texttt{statut} \\
+\texttt{Document\allowbreak{}Summary} & \texttt{id}, \texttt{nom\_\allowbreak{}fichier}, \texttt{statut}, \texttt{nb\_\allowbreak{}pages}, \texttt{phase}, \texttt{category} \\
+\texttt{Ask\allowbreak{}Request} & \texttt{question}, \texttt{phase}, \texttt{category} \\
+\texttt{Passage\allowbreak{}Response} & \texttt{texte}, \texttt{nom\_\allowbreak{}fichier}, \texttt{page}, \texttt{position}, \texttt{score}, \texttt{element\_\allowbreak{}type}, \texttt{phase}, \texttt{category} \\
+\texttt{Ask\allowbreak{}Response} & \texttt{reponse}, \texttt{est\_\allowbreak{}repondu}, \texttt{score\_\allowbreak{}confiance}, \texttt{passages} \\
+\texttt{Message\allowbreak{}Response} & \texttt{id}, \texttt{role}, \texttt{content}, \texttt{created\_\allowbreak{}at} \\
+\texttt{Health\allowbreak{}Response} & \texttt{status}, \texttt{model}, \texttt{llm\_\allowbreak{}provider}, \texttt{llm\_\allowbreak{}ready} \\
+\bottomrule
+\end{longtable}
+
+\medskip\hrule\medskip
+
+\section{Exemples d'utilisation avec curl}
+
+Les exemples supposent \texttt{BASE=http:/\allowbreak{}/\allowbreak{}127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:8000}.
+
+\subsection{Inscription}
+
+\begin{bashcode}
+curl -s -X POST "$BASE/auth/register" \
+  -H "Content-Type: application/json" \
+  -d '{"username":"alice.benali","password":"motdepasse-solide"}'
+\end{bashcode}
+
+\subsection{Connexion}
+
+\begin{bashcode}
+TOKEN=$(curl -s -X POST "$BASE/auth/login" \
+  -H "Content-Type: application/json" \
+  -d '{"username":"alice.benali","password":"motdepasse-solide"}' \
+  | python3 -c 'import sys, json; print(json.load(sys.stdin)["access_token"])')
+\end{bashcode}
+
+\subsection{Consultation du profil}
+
+\begin{bashcode}
+curl -s "$BASE/auth/me" -H "Authorization: Bearer $TOKEN"
+\end{bashcode}
+
+\subsection{Création d'une session}
+
+\begin{bashcode}
+SID=$(curl -s -X POST "$BASE/sessions" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"reference":"AO-2026-0142","mode":"CLASSIC"}' \
+  | python3 -c 'import sys, json; print(json.load(sys.stdin)["session_id"])')
+\end{bashcode}
+
+\subsection{Création (téléversement) d'un document}
+
+Le champ \texttt{type=application/\allowbreak{}pdf} est nécessaire, sinon la requête est refusée avec \texttt{400}.
+
+\begin{bashcode}
+curl -s -X POST "$BASE/sessions/$SID/documents" \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "file=@cahier_des_charges.pdf;type=application/pdf" \
+  -F "phase=PREPARATION" \
+  -F "category=CPS"
+\end{bashcode}
+
+\subsection{Consultation des documents}
+
+\begin{bashcode}
+curl -s "$BASE/sessions/$SID/documents" -H "Authorization: Bearer $TOKEN"
+\end{bashcode}
+
+\subsection{Suppression d'un document}
+
+\begin{bashcode}
+DOC_ID="c9a0d4f1-2e7b-4b3c-8d5e-6f1a2b3c4d5e"
+curl -s -o /dev/null -w "%{http_code}\n" -X DELETE \
+  "$BASE/sessions/$SID/documents/$DOC_ID" -H "Authorization: Bearer $TOKEN"
+\end{bashcode}
+
+\subsection{Interrogation du système RAG}
+
+\begin{bashcode}
+curl -s -X POST "$BASE/sessions/$SID/ask" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"question":"Quel est le montant de la caution provisoire ?"}'
+\end{bashcode}
+
+\subsection{Historique}
+
+\begin{bashcode}
+curl -s "$BASE/sessions/$SID/messages" -H "Authorization: Bearer $TOKEN"
+\end{bashcode}
+
+\subsection{Déconnexion}
+
+\begin{bashcode}
+curl -s -o /dev/null -w "%{http_code}\n" -X POST "$BASE/auth/logout" \
+  -H "Authorization: Bearer $TOKEN"
+\end{bashcode}
+
+Après la déconnexion, toute requête avec ce jeton renvoie \texttt{401}.
+
+\subsection{Suppression d'une session}
+
+\begin{bashcode}
+curl -s -o /dev/null -w "%{http_code}\n" -X DELETE "$BASE/sessions/$SID" \
+  -H "Authorization: Bearer $TOKEN"
+\end{bashcode}
+
+\section{Conseils pour le client frontend}
+
+\begin{itemize}
+\item Stocker le jeton et l'envoyer à chaque requête protégée. Le frontend utilise \texttt{Frontend/\allowbreak{}src/\allowbreak{}auth/\allowbreak{}token\allowbreak{}Store.\allowbreak{}js}.
+\item Traiter \texttt{401} comme une session expirée : effacer le jeton et rediriger vers la connexion.
+\item Traiter \texttt{503} de \texttt{/\allowbreak{}ask} comme une indisponibilité temporaire : l'utilisateur peut réessayer.
+\item Le délai côté client doit dépasser le temps de génération du LLM. Le frontend utilise 120 secondes.
+\item Les questions doivent contenir au moins 3 caractères.
+\end{itemize}
+

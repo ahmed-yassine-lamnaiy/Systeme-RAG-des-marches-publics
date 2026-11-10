@@ -1,0 +1,125 @@
+% Généré par md2latex.py à partir de 07-Installation.md. Ne pas modifier à la main.
+\chapter{Installation et exécution du frontend}
+
+\section{Prérequis}
+
+\begin{longtable}{@{}P{0.155\linewidth}P{0.775\linewidth}@{}}
+\caption{Tableau : Prérequis}\\
+\toprule
+\textbf{Élément} & \textbf{Exigence} \\
+\midrule
+\endhead
+Node.js & \texttt{\textasciicircum{}20.\allowbreak{}19.\allowbreak{}0} ou \texttt{>=22.\allowbreak{}12.\allowbreak{}0}. Cette plage est imposée par Vite 8.3.5 et par \texttt{@vitejs/\allowbreak{}plugin-react} 6.1.2 (champ \texttt{engines} de leurs \texttt{package.\allowbreak{}json} installés). Versions testées : Node.js 22.13.1 et 22.14.0 (build de production et tests du moteur d'upload réussis). Node.js 18.20.5 échoue au build (\texttt{Syntax\allowbreak{}Error} sur \texttt{style\allowbreak{}Text} de \texttt{node:util}). \\
+npm & Fourni avec Node.js. Le dépôt contient un \texttt{package-lock.\allowbreak{}json}, utilisé par \texttt{npm ci}. \\
+Backend & Le backend FastAPI doit être lancé sur l'URL définie par \texttt{VITE\_\allowbreak{}API\_\allowbreak{}URL}. Voir Backend/Markdown/08-Installation.md. \\
+Navigateur & Navigateur moderne prenant en charge les modules ES, \texttt{session\allowbreak{}Storage} et \texttt{local\allowbreak{}Storage}. \\
+\bottomrule
+\end{longtable}
+
+\section{Dépendances}
+
+Les dépendances de production et de développement sont listées dans \texttt{package.\allowbreak{}json} (1.4).
+
+\section{Variables d'environnement}
+
+Le fichier \texttt{Frontend/\allowbreak{}.\allowbreak{}env} contient :
+
+\begin{dotenvcode}
+VITE_API_URL=http://localhost:8000
+\end{dotenvcode}
+
+\begin{longtable}{@{}P{0.135\linewidth}P{0.223\linewidth}P{0.573\linewidth}@{}}
+\caption{Tableau : Variables d'environnement}\\
+\toprule
+\textbf{Variable} & \textbf{Valeur par défaut} & \textbf{Rôle} \\
+\midrule
+\endhead
+\texttt{VITE\_\allowbreak{}API\_\allowbreak{}URL} & \texttt{http:/\allowbreak{}/\allowbreak{}localhost:8000} & URL de base de l'API backend. Lue par \texttt{services/\allowbreak{}api.\allowbreak{}js} via \texttt{import.\allowbreak{}meta.\allowbreak{}env}. \\
+\bottomrule
+\end{longtable}
+
+Toute modification de \texttt{.\allowbreak{}env} exige de relancer le serveur Vite, car ces valeurs sont intégrées au code au démarrage ou à la compilation.
+
+\section{Installation}
+
+Depuis le dossier \texttt{Frontend/\allowbreak{}} :
+
+\begin{bashcode}
+cd Frontend
+npm ci
+\end{bashcode}
+
+\texttt{npm ci} installe les versions exactes du fichier \texttt{package-lock.\allowbreak{}json}. Pour mettre à jour l'arbre de dépendances, utiliser \texttt{npm install}.
+
+\section{Démarrage en développement}
+
+\begin{enumerate}[start=1]
+\item Démarrer le backend (voir Backend/Markdown/08-Installation.md).
+\item Démarrer le serveur Vite :
+\end{enumerate}
+
+\begin{bashcode}
+npm run dev
+\end{bashcode}
+
+\begin{enumerate}[start=3]
+\item Ouvrir \texttt{http:/\allowbreak{}/\allowbreak{}localhost:5173} dans le navigateur.
+\end{enumerate}
+
+Le port \texttt{5173} est imposé par \texttt{vite.\allowbreak{}config.\allowbreak{}js}. Il correspond à l'origine autorisée par le backend (CORS). Un autre port nécessite de modifier la configuration CORS du backend.
+
+\section{Compilation de production}
+
+\begin{bashcode}
+npm run build
+\end{bashcode}
+
+La compilation produit le dossier \texttt{dist/\allowbreak{}}. Pour le tester localement :
+
+\begin{bashcode}
+npm run preview
+\end{bashcode}
+
+Le dossier \texttt{dist/\allowbreak{}} contient des fichiers statiques. Ils peuvent être servis par n'importe quel serveur HTTP statique, à condition que l'origine soit autorisée par le backend.
+
+\section{Tests du moteur d'upload}
+
+\begin{bashcode}
+node src/upload/uploadEngine.test.mjs
+\end{bashcode}
+
+Le script ne requiert aucune dépendance supplémentaire. Il affiche une coche par test réussi.
+
+\section{Configuration récapitulative}
+
+\begin{longtable}{@{}P{0.220\linewidth}P{0.323\linewidth}P{0.387\linewidth}@{}}
+\caption{Tableau : Configuration récapitulative}\\
+\toprule
+\textbf{Élément} & \textbf{Emplacement} & \textbf{Modification} \\
+\midrule
+\endhead
+URL du backend & \texttt{Frontend/\allowbreak{}.\allowbreak{}env} (\texttt{VITE\_\allowbreak{}API\_\allowbreak{}URL}) & Relancer Vite \\
+Port du serveur de développement & \texttt{vite.\allowbreak{}config.\allowbreak{}js} (\texttt{server.\allowbreak{}port}) & Modifier aussi la configuration CORS du backend \\
+Proxy \texttt{/\allowbreak{}api} & \texttt{vite.\allowbreak{}config.\allowbreak{}js} (\texttt{server.\allowbreak{}proxy}) & Non utilisé par le code actuel \\
+Taille maximale d'un PDF & \texttt{src/\allowbreak{}upload/\allowbreak{}upload\allowbreak{}Engine.\allowbreak{}js} (\texttt{MAX\_\allowbreak{}FILE\_\allowbreak{}SIZE\_\allowbreak{}MB}) & Modifier le code, à aligner avec le backend \\
+Concurrence des envois & \texttt{src/\allowbreak{}upload/\allowbreak{}upload\allowbreak{}Engine.\allowbreak{}js} (\texttt{MAX\_\allowbreak{}CONCURRENT\_\allowbreak{}UPLOADS}) & Modifier le code \\
+Phases et catégories & \texttt{src/\allowbreak{}constants/\allowbreak{}guided.\allowbreak{}js} & Modifier le code, à aligner avec les valeurs attendues par le backend \\
+Questions suggérées & \texttt{src/\allowbreak{}constants/\allowbreak{}guided.\allowbreak{}js} & Modifier le code \\
+\bottomrule
+\end{longtable}
+
+\section{Dépannage rapide}
+
+\begin{longtable}{@{}P{0.274\linewidth}P{0.286\linewidth}P{0.370\linewidth}@{}}
+\caption{Tableau : Dépannage rapide}\\
+\toprule
+\textbf{Symptôme} & \textbf{Cause probable} & \textbf{Action} \\
+\midrule
+\endhead
+« Backend injoignable » & Backend arrêté, mauvaise \texttt{VITE\_\allowbreak{}API\_\allowbreak{}URL} ou CORS & Vérifier le backend et \texttt{.\allowbreak{}env} \\
+Requêtes bloquées dans la console & Origine différente de \texttt{http:/\allowbreak{}/\allowbreak{}localhost:5173} & Utiliser le port 5173 ou adapter CORS \\
+Modification de \texttt{.\allowbreak{}env} sans effet & Serveur Vite non relancé & Arrêter et relancer \texttt{npm run dev} \\
+« Le modèle local (Ollama) est indisponible » & Ollama non lancé (erreur 503 de \texttt{/\allowbreak{}ask}) & Lancer Ollama (Backend/Markdown/08-Installation.md) \\
+\bottomrule
+\end{longtable}
+

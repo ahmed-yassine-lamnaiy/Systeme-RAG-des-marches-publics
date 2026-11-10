@@ -1,0 +1,42 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{1.000}{%
+\begin{tikzpicture}[
+  ph/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  ll/.style={dashed, draw=black!40},
+  ma/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  mr/.style={->, >=stealth, dashed, draw=black!70, line width=0.5pt},
+  ml/.style={font=\scriptsize, align=center, inner sep=1pt},
+  bl/.style={font=\tiny\itshape, text=primary, anchor=west}]
+\node[ph, text width=2.70cm] (hnU) at (1.70,-0.43) {Upload\-Dropzone};
+\draw[ll] (1.70,-0.76) -- (1.70,-10.11);
+\node[ph, text width=2.70cm] (hnE) at (4.70,-0.43) {Upload\-Engine};
+\draw[ll] (4.70,-0.76) -- (4.70,-10.11);
+\node[ph, text width=2.70cm] (hnA) at (7.70,-0.43) {api.js};
+\draw[ll] (7.70,-0.76) -- (7.70,-10.11);
+\node[ph, text width=2.70cm] (hnBE) at (10.70,-0.43) {Backend};
+\draw[ll] (10.70,-0.76) -- (10.70,-10.11);
+\node[ph, text width=2.70cm] (hnD) at (13.70,-0.43) {use\-Documents};
+\draw[ll] (13.70,-0.76) -- (13.70,-10.11);
+\node[ml, anchor=south, text width=2.75cm] at (3.20,-1.22) {enqueue([\{ \\ file, phase, \\ category \}], \{ \\ session\-Id, mode \\ \})};
+\draw[ma] (1.70,-1.26) -- (4.70,-1.26);
+\node[ml, anchor=south, text width=2.75cm] at (6.20,-2.54) {upload\-Document(session\-Id, \\ file, meta, \{ \\ signal, \\ on\-Progress \})};
+\draw[ma] (4.70,-2.58) -- (7.70,-2.58);
+\node[ml, anchor=south, text width=2.75cm] at (9.20,-3.66) {POST \\ /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}documents \\ (multipart)};
+\draw[ma] (7.70,-3.70) -- (10.70,-3.70);
+\node[bl] at (0.05,-4.62) {loop : pendant l'envoi};
+\node[ml, anchor=south, text width=2.75cm] at (9.20,-5.08) {progression};
+\draw[mr] (10.70,-5.12) -- (7.70,-5.12);
+\node[ml, anchor=south, text width=2.75cm] at (6.20,-5.60) {on\-Progress(0..100)};
+\draw[mr] (7.70,-5.64) -- (4.70,-5.64);
+\node[ml, anchor=south, text width=2.75cm] at (3.20,-6.12) {pourcentage \\ affiché};
+\draw[mr] (4.70,-6.16) -- (1.70,-6.16);
+\node[ml, anchor=south, text width=2.75cm] at (9.20,-6.99) {201 \{ \\ document\_id, \\ session\_id, \\ statut \}};
+\draw[mr] (10.70,-7.03) -- (7.70,-7.03);
+\node[ml, anchor=south, text width=2.75cm] at (6.20,-8.11) {\{ document\-Id, \\ statut \}};
+\draw[mr] (7.70,-8.15) -- (4.70,-8.15);
+\node[ml, anchor=south, text width=2.75cm] at (3.20,-8.83) {statut = \\ success, \\ libellé Indexé};
+\draw[mr] (4.70,-8.87) -- (1.70,-8.87);
+\node[ml, anchor=south, text width=8.75cm] at (9.20,-9.75) {événement indexé (add\-Local)};
+\draw[ma] (4.70,-9.79) -- (13.70,-9.79);
+\end{tikzpicture}
+}

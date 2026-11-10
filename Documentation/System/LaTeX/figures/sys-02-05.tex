@@ -1,0 +1,20 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.463}{%
+\begin{tikzpicture}[
+  nd/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  dm/.style={draw=primary, fill=white, diamond, align=center, font=\footnotesize, inner sep=1pt},
+  st/.style={circle, fill=primary, inner sep=2.5pt},
+  arr/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[nd] (nA) at (0.00,0.00) {POST /\allowbreak{}sessions \\ reference, mode};
+\node[nd] (nB) at (6.69,0.00) {INSERT sessions dans \\ SQLite};
+\node[dm] (nC) at (13.38,0.00) {Collection Qdrant \\ session\_id créée ?};
+\node[nd] (nD) at (20.07,0.84) {201 Session\-Response};
+\node[nd] (nE) at (20.07,-0.64) {Compensation : DELETE de \\ la session SQLite};
+\node[nd] (nF) at (26.76,0.00) {Erreur renvoyée};
+\draw[arr] (nA) -- (nB);
+\draw[arr] (nB) -- (nC);
+\draw[arr] (nC) -- node[el] {oui} (nD);
+\draw[arr] (nC) -- node[el] {non} (nE);
+\draw[arr] (nE) -- (nF);
+\end{tikzpicture}}

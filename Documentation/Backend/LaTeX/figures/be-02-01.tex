@@ -1,0 +1,42 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.348}{%
+\begin{tikzpicture}[
+  nd/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  dm/.style={draw=primary, fill=white, diamond, align=center, font=\footnotesize, inner sep=1pt},
+  st/.style={circle, fill=primary, inner sep=2.5pt},
+  arr/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[nd] (nR) at (-19.96,-0.80) {routes : auth, sessions, \\ documents, ask, messages};
+\node[nd] (nD) at (-7.57,-3.11) {deps.py : Bearer, \\ get\_current\_user, \\ get\_session\_or\_404};
+\node[nd] (nAS) at (-1.84,-5.00) {Auth\-Service};
+\node[nd] (nSS) at (1.58,-5.00) {Session\-Service};
+\node[nd] (nIU) at (-2.96,-3.11) {Ingest\-Document\-Use\-Case};
+\node[nd] (nAQ) at (1.92,-3.11) {Answer\-Question\-Use\-Case};
+\node[nd] (nP) at (0.00,-6.47) {ports.py : Protocols};
+\node[nd] (nE) at (-15.18,-0.80) {entities.py, \\ value\_objects.py, \\ errors.py};
+\node[nd] (nDB) at (-10.81,-0.80) {SQLite repositories};
+\node[nd] (nVS) at (-5.86,-0.80) {Qdrant\-Session\-Vector\-Store};
+\node[nd] (nLLM) at (-1.75,-0.80) {Ollama\-LLM};
+\node[nd] (nEMB) at (1.93,-0.80) {Hugging\-Face\-Embedder \\ (bge-m3)};
+\node[nd] (nPARSE) at (6.63,-0.80) {Py\-Mu\-Pdf\-Parser + \\ Structure\-Aware\-Chunker};
+\node[nd] (nFS) at (10.81,-0.80) {Disk\-File\-Store};
+\node[nd] (nSEC) at (14.92,-0.80) {Argon2Password\-Hasher};
+\node[nd] (nC) at (19.96,-0.80) {container.py : Container \\ (composition root)};
+\node[nd] (nINF) at (5.70,-3.11) {INF};
+\node[nd] (nAPP) at (8.40,-3.11) {APP};
+\draw[arr] (nR) -- (nD);
+\draw[arr] (nR) -- (nAS);
+\draw[arr] (nR) -- (nSS);
+\draw[arr] (nR) -- (nIU);
+\draw[arr] (nR) -- (nAQ);
+\draw[arr] (nD) -- (nAS);
+\draw[arr] (nD) -- (nSS);
+\draw[arr] (nAS) -- (nP);
+\draw[arr] (nSS) -- (nP);
+\draw[arr] (nIU) -- (nP);
+\draw[arr] (nAQ) -- (nP);
+\draw[arr] (nE) -- (nP);
+\draw[arr, dashed] (nC) -- node[el] {instancie} (nINF);
+\draw[arr, dashed] (nC) -- node[el] {injecte} (nAPP);
+\draw[arr, dashed] (nINF) -- node[el] {implémente} (nP);
+\end{tikzpicture}}

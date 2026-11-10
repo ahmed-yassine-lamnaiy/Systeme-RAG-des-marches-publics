@@ -1,0 +1,22 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{1.000}{%
+\begin{tikzpicture}[
+  nd/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  dm/.style={draw=primary, fill=white, diamond, align=center, font=\footnotesize, inner sep=1pt},
+  st/.style={circle, fill=primary, inner sep=2.5pt},
+  arr/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[st] (nSTART1) at (-1.35,-0.39) {};
+\node[nd] (nchecking) at (0.00,-1.85) {checking};
+\node[st] (nSTART2) at (1.35,-0.39) {};
+\node[nd] (nanonymous) at (0.00,-4.79) {anonymous};
+\node[nd] (nauthenticated) at (0.00,-3.33) {authenticated};
+\draw[arr] (nSTART1) -- node[el] {jeton présent dans sessionStorage} (nchecking);
+\draw[arr] (nSTART2) -- node[el] {aucun jeton valide} (nanonymous);
+\draw[arr] (nchecking) -- node[el] {GET /auth/me réussi} (nauthenticated);
+\draw[arr] (nchecking) -- node[el] {erreur ou jeton rejeté} (nanonymous);
+\draw[arr] (nanonymous) -- node[el] {login ou register réussi} (nauthenticated);
+\draw[arr] (nauthenticated) -- node[el] {logout} (nanonymous);
+\draw[arr] (nauthenticated) -- node[el] {401 reçu du backend} (nanonymous);
+\draw[arr] (nauthenticated) -- node[el] {échéance du jeton atteinte} (nanonymous);
+\end{tikzpicture}}

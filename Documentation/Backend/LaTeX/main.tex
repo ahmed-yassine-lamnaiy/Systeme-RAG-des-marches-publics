@@ -1,0 +1,46 @@
+% fichier: Documentation/Backend/LaTeX/main.tex
+% Documentation technique du backend V3. Compilation : voir README.md.
+\documentclass[11pt,a4paper,openright]{report}
+\input{preamble}
+
+\begin{document}
+
+\begin{titlepage}
+  \thispagestyle{empty}
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[primary] (current page.north west) rectangle ([yshift=-9.5cm]current page.north east);
+  \end{tikzpicture}
+  \vspace*{2.6cm}
+  {\color{white}\fontsize{30}{36}\selectfont\bfseries Backend RAG\\[4pt] Marchés Publics\par}
+  \vspace{0.8cm}
+  {\color{white}\Large Documentation technique du backend (V3)\par}
+  \vspace{4.6cm}
+  {\Large\bfseries Système RAG d'analyse des marchés publics au Maroc\par}
+  \vspace{0.6cm}
+  {\large API REST FastAPI, SQLite, Qdrant, bge-m3, Ollama\par}
+  \vfill
+  {\normalsize Documentation destinée aux développeurs : architecture, données, sécurité, ingestion, pipeline RAG, API, installation, maintenance.\par}
+  \vspace{0.6cm}
+  {\small Version du backend : 3.0.0\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+\clearpage
+
+\pagenumbering{arabic}
+
+\input{chapters/01-introduction}
+\input{chapters/02-architecture}
+\input{chapters/03-data-model}
+\input{chapters/04-authentication}
+\input{chapters/05-document-ingestion}
+\input{chapters/06-rag-pipeline}
+\input{chapters/07-rest-api}
+\input{chapters/08-installation}
+
+\end{document}

@@ -1,0 +1,757 @@
+% Généré par md2latex.py à partir de 08-Installation.md. Ne pas modifier à la main.
+\chapter{Installation et exécution locale}
+
+\section{Prérequis}
+
+\begin{longtable}{@{}P{0.153\linewidth}P{0.394\linewidth}P{0.382\linewidth}@{}}
+\caption{Tableau : Prérequis}\\
+\toprule
+\textbf{Élément} & \textbf{Exigence} & \textbf{Remarque} \\
+\midrule
+\endhead
+Système & Linux (environnement de référence du projet) & Les commandes ci-dessous sont données pour un shell POSIX. \\
+Python & 3.10 ou supérieur & Vérifié avec Python 3.10.12. \\
+Environnement virtuel & \texttt{venv} recommandé & Isole les dépendances du système. \\
+Dépendances Python & \texttt{Backend/\allowbreak{}requirements.\allowbreak{}txt} & Inclut PyTorch via sentence-transformers. \\
+Tesseract OCR & Binaire \texttt{tesseract} et données de langue \texttt{fra}, \texttt{ara} & \texttt{eng} est recommandé pour le départage des nombres. \\
+Qdrant & Serveur sur \texttt{http:/\allowbreak{}/\allowbreak{}localhost:6333} & Image Docker officielle ou binaire. \\
+Ollama & Service sur \texttt{http:/\allowbreak{}/\allowbreak{}localhost:11434} & Fournit l'API de génération. \\
+Modèle Ollama & \texttt{llama3.\allowbreak{}2:3b} & Environ 2,0 Go sur disque. \\
+Modèle d'embeddings & \texttt{BAAI/\allowbreak{}bge-m3} & Téléchargé une fois dans le cache Hugging Face. \\
+Mémoire et disque & Quelques gigaoctets libres, RAM suffisante pour bge-m3 et le LLM & Dimensionner selon la machine. \\
+\bottomrule
+\end{longtable}
+
+Installation de Tesseract et des langues (Debian ou Ubuntu) :
+
+\begin{bashcode}
+sudo apt install tesseract-ocr tesseract-ocr-fra tesseract-ocr-ara tesseract-ocr-eng
+tesseract --list-langs
+\end{bashcode}
+
+\section{Installation}
+
+Toutes les commandes se lancent depuis le dossier \texttt{Backend/\allowbreak{}}. Ce point est important : les chemins relatifs (\texttt{data/\allowbreak{}meta.\allowbreak{}db}, \texttt{data/\allowbreak{}raw/\allowbreak{}}, \texttt{.\allowbreak{}env}) sont résolus à partir du répertoire courant.
+
+\begin{bashcode}
+cd Backend
+
+# 1. Environnement virtuel et dépendances
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+
+# 2. Modèle Ollama (service déjà lancé, voir 8.4)
+ollama pull llama3.2:3b
+
+# 3. Préchargement de bge-m3 et du chunker (EN LIGNE, une seule fois)
+python scripts/offline_assets.py --prefetch
+\end{bashcode}
+
+\texttt{--prefetch} télécharge \texttt{BAAI/\allowbreak{}bge-m3} dans le cache Hugging Face et exécute le chunker, qui charge ses ressources de tokenisation.
+
+\section{Configuration}
+
+La configuration est lue par \texttt{pydantic-settings} depuis le fichier \texttt{Backend/\allowbreak{}.\allowbreak{}env}, puis depuis l'environnement. Les noms de variables sont insensibles à la casse, et seules les variables ci-dessous sont lues par le code.
+
+\subsection{Variables réellement utilisées}
+
+\begin{longtable}{@{}P{0.215\linewidth}P{0.206\linewidth}P{0.509\linewidth}@{}}
+\caption{Tableau : Configuration}\\
+\toprule
+\textbf{Variable} & \textbf{Valeur par défaut} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{DATABASE\_\allowbreak{}URL} & \texttt{sqlite:/\allowbreak{}/\allowbreak{}/\allowbreak{}data/\allowbreak{}meta.\allowbreak{}db} & Base SQLite des métadonnées, comptes et jetons \\
+\texttt{QDRANT\_\allowbreak{}URL} & \texttt{http:/\allowbreak{}/\allowbreak{}localhost:6333} & URL du serveur Qdrant \\
+\texttt{QDRANT\_\allowbreak{}DISTANCE} & \texttt{cosine} & Métrique : \texttt{cosine}, \texttt{dot} ou \texttt{euclid} \\
+\texttt{EMBEDDING\_\allowbreak{}MODEL} & \texttt{BAAI/\allowbreak{}bge-m3} & Modèle d'embeddings Hugging Face \\
+\texttt{EMBEDDING\_\allowbreak{}DIM} & \texttt{1024} & Dimension des vecteurs. Doit correspondre au modèle. \\
+\texttt{EMBEDDING\_\allowbreak{}DEVICE} & \texttt{cpu} & Périphérique d'inférence (\texttt{cpu}, \texttt{cuda}, etc.) \\
+\texttt{CHUNK\_\allowbreak{}SIZE} & \texttt{800} & Taille des chunks (paragraphes : unité du splitter ; tableaux et clés-valeurs : caractères) \\
+\texttt{CHUNK\_\allowbreak{}OVERLAP} & \texttt{150} & Chevauchement des paragraphes \\
+\texttt{TOP\_\allowbreak{}K} & \texttt{5} & Nombre maximal de passages par question \\
+\texttt{SCORE\_\allowbreak{}THRESHOLD} & \texttt{0.\allowbreak{}37} & Score cosinus minimal d'un passage retenu \\
+\texttt{OCR\_\allowbreak{}LANGUAGES} & \texttt{fra+ara} & Langues Tesseract (séparées par \texttt{+}) \\
+\texttt{OLLAMA\_\allowbreak{}BASE\_\allowbreak{}URL} & \texttt{http:/\allowbreak{}/\allowbreak{}localhost:11434} & URL de l'API Ollama \\
+\texttt{OLLAMA\_\allowbreak{}MODEL} & \texttt{llama3.\allowbreak{}2:3b} & Modèle de génération \\
+\texttt{OLLAMA\_\allowbreak{}TEMPERATURE} & \texttt{0.\allowbreak{}1} & Température de génération \\
+\texttt{OLLAMA\_\allowbreak{}NUM\_\allowbreak{}PREDICT} & \texttt{1024} & Nombre maximal de tokens générés \\
+\texttt{OLLAMA\_\allowbreak{}NUM\_\allowbreak{}CTX} & \texttt{8192} & Taille de la fenêtre de contexte \\
+\texttt{OLLAMA\_\allowbreak{}TIMEOUT\_\allowbreak{}S} & \texttt{300} & Délai de lecture de la réponse, en secondes \\
+\texttt{OLLAMA\_\allowbreak{}KEEP\_\allowbreak{}ALIVE} & \texttt{30m} & Durée de maintien du modèle en mémoire \\
+\texttt{AUTH\_\allowbreak{}TOKEN\_\allowbreak{}TTL\_\allowbreak{}MINUTES} & \texttt{480} & Durée de vie d'un jeton d'accès \\
+\texttt{AUTH\_\allowbreak{}ALLOW\_\allowbreak{}REGISTRATION} & \texttt{true} & Autorise \texttt{POST /\allowbreak{}auth/\allowbreak{}register} \\
+\texttt{AUTH\_\allowbreak{}MAX\_\allowbreak{}FAILED\_\allowbreak{}LOGINS} & \texttt{5} & Nombre d'échecs déclenchant le blocage \\
+\texttt{AUTH\_\allowbreak{}LOCKOUT\_\allowbreak{}MINUTES} & \texttt{15} & Fenêtre de comptage des échecs et durée de blocage \\
+\bottomrule
+\end{longtable}
+
+Le paramètre \texttt{APP\_\allowbreak{}NAME} (défaut \texttt{RAG Marchés Publics}) est utilisé dans le titre de l'API.
+
+\subsection{Paramètres déclarés mais non utilisés}
+
+Ces champs figurent dans \texttt{config.\allowbreak{}py} mais ne sont lus par aucun autre module. Les modifier n'a aucun effet :
+
+\begin{longtable}{@{}P{0.252\linewidth}P{0.678\linewidth}@{}}
+\caption{Tableau : Configuration}\\
+\toprule
+\textbf{Variable} & \textbf{Remarque} \\
+\midrule
+\endhead
+\texttt{API\_\allowbreak{}HOST}, \texttt{API\_\allowbreak{}PORT} & Le script de lancement fixe l'hôte et le port directement sur la ligne \texttt{uvicorn}. \\
+\texttt{QDRANT\_\allowbreak{}COLLECTION} & Non utilisée : les collections sont nommées \texttt{session\_\allowbreak{}<id>}. \\
+\texttt{WORK\_\allowbreak{}DIR}, \texttt{QDRANT\_\allowbreak{}DIR} & Les dossiers sont créés, mais aucun composant n'y écrit. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Variables d'environnement de bibliothèques}
+
+\begin{longtable}{@{}P{0.231\linewidth}P{0.231\linewidth}P{0.467\linewidth}@{}}
+\caption{Tableau : Configuration}\\
+\toprule
+\textbf{Variable} & \textbf{Positionnée par} & \textbf{Effet} \\
+\midrule
+\endhead
+\texttt{HF\_\allowbreak{}HUB\_\allowbreak{}OFFLINE=1} & \texttt{scripts/\allowbreak{}run\_\allowbreak{}offline.\allowbreak{}sh} & Interdit à huggingface\_hub de contacter Internet \\
+\texttt{TRANSFORMERS\_\allowbreak{}OFFLINE=1} & \texttt{scripts/\allowbreak{}run\_\allowbreak{}offline.\allowbreak{}sh} & Idem pour transformers \\
+\bottomrule
+\end{longtable}
+
+Ces variables doivent être définies avant l'import de bibliothèques : elles ne peuvent pas être placées dans \texttt{.\allowbreak{}env}.
+
+\subsection{Exemple de \texttt{.\allowbreak{}env}}
+
+Le fichier \texttt{Backend/\allowbreak{}.\allowbreak{}env} fourni contient les valeurs suivantes (extrait) :
+
+\begin{dotenvcode}
+DATABASE_URL=sqlite:///data/meta.db
+QDRANT_URL=http://localhost:6333
+EMBEDDING_MODEL=BAAI/bge-m3
+EMBEDDING_DEVICE=cpu
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3.2:3b
+OLLAMA_NUM_CTX=8192
+OLLAMA_TIMEOUT_S=300
+OLLAMA_KEEP_ALIVE=30m
+AUTH_ALLOW_REGISTRATION=true
+AUTH_TOKEN_TTL_MINUTES=480
+AUTH_MAX_FAILED_LOGINS=5
+AUTH_LOCKOUT_MINUTES=15
+\end{dotenvcode}
+
+Le fichier ne contient aucun secret : aucune clé d'API n'est nécessaire.
+
+\section{Démarrage du système}
+
+Démarrer les services dans l'ordre suivant. Les commandes 1 et 2 s'exécutent dans des terminaux dédiés.
+
+\subsection{Qdrant}
+
+Avec Docker, en conservant les données dans \texttt{data/\allowbreak{}qdrant/\allowbreak{}} :
+
+\begin{bashcode}
+docker run --rm -p 6333:6333 -v "$PWD/data/qdrant:/qdrant/storage" qdrant/qdrant
+\end{bashcode}
+
+Vérification : \texttt{curl -s http:/\allowbreak{}/\allowbreak{}localhost:6333/\allowbreak{}collections}.
+
+\subsection{Ollama et le modèle local}
+
+\begin{bashcode}
+ollama serve          # inutile si Ollama tourne déjà comme service
+ollama pull llama3.2:3b
+ollama list           # doit afficher llama3.2:3b
+\end{bashcode}
+
+\subsection{Vérification du mode hors ligne}
+
+Avec Qdrant, Ollama et Tesseract démarrés :
+
+\begin{bashcode}
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python scripts/offline_assets.py --check
+\end{bashcode}
+
+Le script vérifie, indépendamment les uns des autres : le chargement de bge-m3 depuis le cache, le chunker, Ollama et le modèle, Qdrant, puis Tesseract et ses langues. Il retourne \texttt{0} si tout est vert, \texttt{1} sinon.
+
+\subsection{Backend FastAPI}
+
+Mode production local, hors ligne :
+
+\begin{bashcode}
+bash scripts/run_offline.sh
+\end{bashcode}
+
+Le script exécute \texttt{exec uvicorn app.\allowbreak{}main:app --host 127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1 --port 8000} avec les variables hors ligne. L'environnement virtuel doit être activé.
+
+Mode développement (rechargement automatique) :
+
+\begin{bashcode}
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+\end{bashcode}
+
+\subsection{Vérification}
+
+\begin{bashcode}
+curl -s http://127.0.0.1:8000/health
+\end{bashcode}
+
+Réponse attendue lorsque le LLM est prêt : \texttt{"llm\_\allowbreak{}ready": true}.
+
+Documentation interactive : \texttt{http:/\allowbreak{}/\allowbreak{}127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:8000/\allowbreak{}docs}.
+
+\subsection{Arrêt}
+
+\begin{itemize}
+\item Backend : \texttt{Ctrl+C} dans son terminal. Le moteur SQLite est fermé avec le processus.
+\item Qdrant : \texttt{Ctrl+C} si lancé en premier plan, ou \texttt{docker stop <conteneur>}.
+\item Ollama : \texttt{Ctrl+C} pour \texttt{ollama serve}.
+\end{itemize}
+
+\section{Fonctionnement hors ligne}
+
+Le backend est conçu pour fonctionner sans accès à Internet après la phase de préchargement. Aucun appel à un service externe n'est codé : toutes les URL par défaut pointent vers \texttt{localhost}.
+
+\begin{longtable}{@{}P{0.121\linewidth}P{0.448\linewidth}P{0.361\linewidth}@{}}
+\caption{Tableau : Fonctionnement hors ligne}\\
+\toprule
+\textbf{Composant} & \textbf{Ressource locale} & \textbf{Préparation} \\
+\midrule
+\endhead
+Embeddings & Poids de \texttt{BAAI/\allowbreak{}bge-m3} dans le cache Hugging Face & \texttt{offline\_\allowbreak{}assets.\allowbreak{}py --prefetch} (en ligne) \\
+Chunking & Ressources de tokenisation de llama-index & \texttt{offline\_\allowbreak{}assets.\allowbreak{}py --prefetch} \\
+Génération & Modèle \texttt{llama3.\allowbreak{}2:3b} dans le stockage Ollama & \texttt{ollama pull} \\
+Vecteurs & Serveur Qdrant local, données dans \texttt{data/\allowbreak{}qdrant/\allowbreak{}} & Lancement de Qdrant \\
+Métadonnées & Fichier \texttt{data/\allowbreak{}meta.\allowbreak{}db} & Créé au premier démarrage \\
+OCR & Binaire Tesseract et données \texttt{fra}, \texttt{ara} & Installation des paquets système \\
+Fichiers & \texttt{data/\allowbreak{}raw/\allowbreak{}} & Créé au démarrage \\
+\bottomrule
+\end{longtable}
+
+Le script \texttt{run\_\allowbreak{}offline.\allowbreak{}sh} active \texttt{HF\_\allowbreak{}HUB\_\allowbreak{}OFFLINE} et \texttt{TRANSFORMERS\_\allowbreak{}OFFLINE}. Sans ces variables, huggingface\_hub peut tenter de vérifier les mises à jour du modèle et échouer en l'absence de réseau.
+
+Procédure de mise en service hors ligne :
+
+\begin{enumerate}[start=1]
+\item Sur une machine connectée : \texttt{pip install -r requirements.\allowbreak{}txt}, \texttt{ollama pull llama3.\allowbreak{}2:3b}, \texttt{python scripts/\allowbreak{}offline\_\allowbreak{}assets.\allowbreak{}py --prefetch}.
+\item Transférer le cache Hugging Face, les modèles Ollama, et l'environnement virtuel si l'architecture est identique.
+\item Sur la machine hors ligne : lancer Qdrant, Ollama, puis \texttt{python scripts/\allowbreak{}offline\_\allowbreak{}assets.\allowbreak{}py --check}.
+\end{enumerate}
+
+\section{Persistance locale}
+
+\begin{longtable}{@{}P{0.361\linewidth}P{0.127\linewidth}P{0.442\linewidth}@{}}
+\caption{Tableau : Persistance locale}\\
+\toprule
+\textbf{Chemin (relatif à \texttt{Backend/\allowbreak{}})} & \textbf{Contenu} & \textbf{Sauvegarde} \\
+\midrule
+\endhead
+\texttt{data/\allowbreak{}meta.\allowbreak{}db}, \texttt{data/\allowbreak{}meta.\allowbreak{}db-wal}, \texttt{data/\allowbreak{}meta.\allowbreak{}db-shm} & SQLite (mode WAL) & Copier les trois fichiers à l'arrêt du backend, ou utiliser \texttt{sqlite3 data/\allowbreak{}meta.\allowbreak{}db ".\allowbreak{}backup sauvegarde.\allowbreak{}db"} \\
+\texttt{data/\allowbreak{}raw/\allowbreak{}} & PDF originaux & Copie du dossier \\
+\texttt{data/\allowbreak{}qdrant/\allowbreak{}} & Stockage Qdrant & Arrêter Qdrant avant la copie \\
+\bottomrule
+\end{longtable}
+
+Les répertoires sont créés automatiquement au démarrage. Ne pas lancer le backend depuis un autre répertoire : un nouveau \texttt{data/\allowbreak{}meta.\allowbreak{}db} serait créé, et les données existantes ne seraient plus visibles (voir chapitre 10).
+
+\section{Migration d'une base existante}
+
+Le script \texttt{scripts/\allowbreak{}migrate\_\allowbreak{}v2\_\allowbreak{}add\_\allowbreak{}users.\allowbreak{}py} convertit une base SQLite sans colonne \texttt{sessions.\allowbreak{}user\_\allowbreak{}id} vers le schéma actuel. Il crée une sauvegarde de \texttt{meta.\allowbreak{}db}, crée les tables \texttt{users} et \texttt{auth\_\allowbreak{}tokens}, ajoute la colonne \texttt{user\_\allowbreak{}id}, puis attribue les sessions existantes à un compte désigné par \texttt{--username}. Le backend doit être arrêté pendant l'exécution :
+
+\begin{bashcode}
+python scripts/migrate_v2_add_users.py --username admin
+\end{bashcode}
+
+Si le compte n'existe pas encore, le script demande son mot de passe (saisie masquée, confirmation). Il vérifie ensuite qu'aucune session n'est restée sans propriétaire. Qdrant et \texttt{data/\allowbreak{}raw/\allowbreak{}} ne sont pas modifiés.
+
+\medskip\hrule\medskip
+
+\section{Guide de développement et maintenance}
+
+\subsection{Principes et conventions}
+
+Le code suit les conventions suivantes, observées dans l'ensemble du dossier \texttt{app/\allowbreak{}} :
+
+\begin{itemize}
+\item \textbf{En-tête de fichier.} Chaque fichier commence par un commentaire \texttt{\# fichier: <chemin relatif à Backend>} suivi d'une brève description de son statut. Maintenir cette convention pour les nouveaux fichiers.
+\item \textbf{Langue.} Docstrings, messages métier et messages d'erreur destinés à l'utilisateur sont en français. Les noms de classes, fonctions et variables sont en anglais ou en français selon le domaine existant (\texttt{Session}, \texttt{Document}, \texttt{Passage} côté domaine ; \texttt{nom\_\allowbreak{}fichier}, \texttt{chemin\_\allowbreak{}disque} pour les champs persistés).
+\item \textbf{Ports.} Toute dépendance externe passe par un \texttt{typing.\allowbreak{}Protocol} défini dans \texttt{domain/\allowbreak{}ports.\allowbreak{}py}. Les adapters héritent explicitement du port.
+\item \textbf{Erreurs métier.} Le domaine lève des \texttt{Domain\allowbreak{}Error} (\texttt{domain/\allowbreak{}errors.\allowbreak{}py}). La couche API les traduit en codes HTTP. Le domaine ne lève jamais \texttt{HTTPException}.
+\item \textbf{Routes minces.} Une route valide la requête, appelle un cas d'usage ou un dépôt, et construit la réponse. Aucune règle métier n'est écrite dans une route.
+\item \textbf{Sessions de base de données courtes.} Chaque méthode de dépôt ouvre sa propre session SQLAlchemy. Ne jamais garder une transaction ouverte pendant un appel réseau ou un traitement long.
+\item \textbf{Noms de collection.} Ne jamais construire un nom de collection Qdrant manuellement : utiliser \texttt{get\_\allowbreak{}session\_\allowbreak{}collection\_\allowbreak{}name()}.
+\item \textbf{Isolation.} Toute nouvelle route portant un \texttt{session\_\allowbreak{}id} doit dépendre de \texttt{get\_\allowbreak{}session\_\allowbreak{}or\_\allowbreak{}404}. Toute nouvelle requête sur des documents ou messages doit filtrer par \texttt{session\_\allowbreak{}id}.
+\end{itemize}
+
+\subsection{Organisation d'une fonctionnalité}
+
+Pour une fonctionnalité qui touche plusieurs couches, suivre l'ordre :
+
+\begin{enumerate}[start=1]
+\item \textbf{Domaine} : entité ou valeur dans \texttt{domain/\allowbreak{}entities.\allowbreak{}py} ou \texttt{domain/\allowbreak{}value\_\allowbreak{}objects.\allowbreak{}py} ; erreur dans \texttt{domain/\allowbreak{}errors.\allowbreak{}py} ; port dans \texttt{domain/\allowbreak{}ports.\allowbreak{}py}.
+\item \textbf{Infrastructure} : adapter implémentant le port (\texttt{infrastructure/\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}}), modèle SQLAlchemy dans \texttt{infrastructure/\allowbreak{}db/\allowbreak{}models.\allowbreak{}py} si une table est nécessaire.
+\item \textbf{Application} : cas d'usage dans \texttt{application/\allowbreak{}}, qui ne reçoit que des ports par constructeur.
+\item \textbf{Composition} : câblage dans \texttt{container.\allowbreak{}py} (\texttt{Container.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}}), fournisseur \texttt{get\_\allowbreak{}*()} dans le même fichier.
+\item \textbf{API} : DTO dans \texttt{api/\allowbreak{}schemas.\allowbreak{}py}, route dans \texttt{api/\allowbreak{}routes/\allowbreak{}}, montage du routeur dans \texttt{main.\allowbreak{}py}.
+\item \textbf{Tests} : fixture ou fake dans \texttt{tests/\allowbreak{}support.\allowbreak{}py}, tests dans \texttt{tests/\allowbreak{}test\_\allowbreak{}*.\allowbreak{}py}.
+\end{enumerate}
+
+\subsection{Comment ajouter un nouveau service}
+
+Un « service » désigne ici un cas d'usage de la couche Application, par exemple \texttt{Session\allowbreak{}Service}.
+
+\begin{enumerate}[start=1]
+\item Créer \texttt{app/\allowbreak{}application/\allowbreak{}mon\_\allowbreak{}service.\allowbreak{}py} :
+\end{enumerate}
+
+\begin{pycode}
+# fichier: app/application/mon_service.py
+class MonService:
+    def __init__(self, sessions: SessionRepository, store: SessionVectorStore):
+        self._sessions = sessions
+        self._store = store
+
+    def faire_quelque_chose(self, session_id: str) -> int:
+        ...
+\end{pycode}
+
+\begin{enumerate}[start=2]
+\item Ajouter le service dans \texttt{Container.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}} (\texttt{container.\allowbreak{}py}) avec ses dépendances :
+\end{enumerate}
+
+\begin{pycode}
+self.mon_service = MonService(self.session_repo, self.vector_store)
+\end{pycode}
+
+\begin{enumerate}[start=3]
+\item Ajouter un fournisseur :
+\end{enumerate}
+
+\begin{pycode}
+def get_mon_service() -> MonService:
+    return get_container().mon_service
+\end{pycode}
+
+\begin{enumerate}[start=4]
+\item Utiliser le fournisseur dans une route avec \texttt{Depends(get\_\allowbreak{}mon\_\allowbreak{}service)}.
+\end{enumerate}
+
+Un service ne doit jamais importer une classe concrète de \texttt{infrastructure/\allowbreak{}}.
+
+\subsection{Comment ajouter un repository}
+
+Exemple : une table \texttt{tags} rattachée aux documents.
+
+\begin{enumerate}[start=1]
+\item \textbf{Port.} Ajouter un \texttt{Protocol} dans \texttt{domain/\allowbreak{}ports.\allowbreak{}py} :
+\end{enumerate}
+
+\begin{pycode}
+class TagRepository(Protocol):
+    def add(self, document_id: str, tag: str) -> None: ...
+    def list_for_document(self, document_id: str) -> list[str]: ...
+\end{pycode}
+
+\begin{enumerate}[start=2]
+\item \textbf{Modèle.} Ajouter la table dans \texttt{infrastructure/\allowbreak{}db/\allowbreak{}models.\allowbreak{}py}, avec une clé étrangère \texttt{Foreign\allowbreak{}Key("documents.\allowbreak{}id", ondelete="CASCADE")} pour que la suppression d'un document nettoie ses tags.
+\item \textbf{Adapter.} Créer \texttt{infrastructure/\allowbreak{}db/\allowbreak{}sqlite\_\allowbreak{}tag\_\allowbreak{}repository.\allowbreak{}py} :
+\end{enumerate}
+
+\begin{pycode}
+# fichier: app/infrastructure/db/sqlite_tag_repository.py
+class SqliteTagRepository(TagRepository):
+    def __init__(self, session_factory):
+        self._session_factory = session_factory
+
+    def add(self, document_id: str, tag: str) -> None:
+        with self._session_factory() as s:
+            s.add(TagModel(document_id=document_id, tag=tag))
+            s.commit()
+\end{pycode}
+
+\begin{enumerate}[start=4]
+\item \textbf{Création de la table.} \texttt{build\_\allowbreak{}engine()} appelle \texttt{Base.\allowbreak{}metadata.\allowbreak{}create\_\allowbreak{}all()}. Le modèle doit être importé avant cet appel, par exemple dans \texttt{models.\allowbreak{}py} lui-même. Une table ajoutée à une base existante est créée au prochain démarrage, mais les colonnes ajoutées à une table existante ne le sont pas : elles nécessitent un script de migration.
+\item \textbf{Câblage.} Instancier le dépôt dans \texttt{Container.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}} avec \texttt{session\_\allowbreak{}factory}, puis l'injecter dans les services concernés.
+\item \textbf{Test.} Ajouter le dépôt à \texttt{tests/\allowbreak{}support.\allowbreak{}py} si un test d'intégration en a besoin.
+\end{enumerate}
+
+Un dépôt doit toujours filtrer les requêtes par la clé de propriété (\texttt{session\_\allowbreak{}id} ou \texttt{user\_\allowbreak{}id}).
+
+\subsection{Comment ajouter un endpoint}
+
+Exemple : \texttt{GET /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}documents/\allowbreak{}\{document\_\allowbreak{}id\}}.
+
+\begin{enumerate}[start=1]
+\item \textbf{Schéma.} Si la réponse existe déjà (\texttt{Document\allowbreak{}Summary}), la réutiliser. Sinon, ajouter un modèle dans \texttt{api/\allowbreak{}schemas.\allowbreak{}py}.
+\item \textbf{Route.} Ajouter la fonction dans \texttt{api/\allowbreak{}routes/\allowbreak{}documents.\allowbreak{}py}. Le contrôle de propriété de la session est obtenu par \texttt{get\_\allowbreak{}session\_\allowbreak{}or\_\allowbreak{}404}, qui est déjà injecté dans les autres endpoints de ce fichier :
+\end{enumerate}
+
+\begin{pycode}
+@router.get("/{document_id}", response_model=DocumentSummary)
+def get_document(
+    document_id: str,
+    session: Session = Depends(get_session_or_404),
+    document_repo: DocumentRepository = Depends(get_document_repository),
+) -> DocumentSummary:
+    document = document_repo.get_document(session.id, document_id)
+    if document is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Document introuvable: {document_id}")
+    return DocumentSummary(
+        id=document.id, nom_fichier=document.nom_fichier, statut=document.statut.value,
+        nb_pages=document.nb_pages, phase=document.phase, category=document.category,
+    )
+\end{pycode}
+
+\begin{enumerate}[start=3]
+\item \textbf{Montage.} Les routeurs \texttt{sessions}, \texttt{documents}, \texttt{ask} et \texttt{messages} sont déjà protégés dans \texttt{main.\allowbreak{}py}. Un nouveau routeur doit être ajouté avec \texttt{dependencies=protected} pour rester fail-closed :
+\end{enumerate}
+
+\begin{pycode}
+app.include_router(mon_routeur.router, dependencies=protected)
+\end{pycode}
+
+\begin{enumerate}[start=4]
+\item \textbf{Erreurs.} Traduire les \texttt{Domain\allowbreak{}Error} en codes HTTP dans la route. Ne pas laisser remonter une exception brute.
+\item \textbf{Documentation.} Mettre à jour le chapitre 7 et le tableau récapitulatif.
+\end{enumerate}
+
+\subsection{Comment ajouter une nouvelle fonctionnalité}
+
+\begin{enumerate}[start=1]
+\item Définir le comportement attendu et l'appartenance des données (utilisateur, session).
+\item Suivre l'ordre de la section 8.8.2.
+\item Si la fonctionnalité écrit à la fois dans SQLite et dans Qdrant, prévoir une compensation ou un ordre de suppression sûr, sur le modèle de \texttt{Session\allowbreak{}Service} et de \texttt{Ingest\allowbreak{}Document\allowbreak{}Use\allowbreak{}Case}.
+\item Écrire d'abord les tests d'isolation : un utilisateur ne doit pas accéder aux données d'un autre.
+\item Mettre à jour la documentation (chapitres concernés et \texttt{README.\allowbreak{}md}) et la version LaTeX.
+\end{enumerate}
+
+\subsection{Comment modifier le pipeline d'ingestion}
+
+\begin{longtable}{@{}P{0.291\linewidth}P{0.320\linewidth}P{0.320\linewidth}@{}}
+\caption{Tableau : Guide de développement et maintenance}\\
+\toprule
+\textbf{Modification} & \textbf{Fichier} & \textbf{Précautions} \\
+\midrule
+\endhead
+Règles de détection des titres, tableaux, clés-valeurs & \texttt{infrastructure/\allowbreak{}parsing/\allowbreak{}pdf\_\allowbreak{}parser.\allowbreak{}py} (\texttt{\_\allowbreak{}classify}, \texttt{\_\allowbreak{}merge\_\allowbreak{}layout}) & Tester sur des PDF natifs et scannés. \\
+Seuils de décision OCR & Constantes en tête de \texttt{pdf\_\allowbreak{}parser.\allowbreak{}py} (\texttt{\_\allowbreak{}MIN\_\allowbreak{}TEXT\_\allowbreak{}QUALITY}, \texttt{\_\allowbreak{}SCAN\_\allowbreak{}IMAGE\_\allowbreak{}COVERAGE}, etc.) & Modifier une constante à la fois et comparer les pages. \\
+Langues ou DPI OCR & \texttt{OCR\_\allowbreak{}LANGUAGES} (\texttt{.\allowbreak{}env}) ; \texttt{ocr\_\allowbreak{}dpi} et \texttt{ocr\_\allowbreak{}psm} dans le constructeur de \texttt{Py\allowbreak{}Mu\allowbreak{}Pdf\allowbreak{}Parser} & Installer les langues Tesseract correspondantes. \\
+Taille ou stratégie de chunking & \texttt{infrastructure/\allowbreak{}parsing/\allowbreak{}chunker.\allowbreak{}py} ; \texttt{CHUNK\_\allowbreak{}SIZE}, \texttt{CHUNK\_\allowbreak{}OVERLAP} & Une modification change les \texttt{element\_\allowbreak{}type} et le contenu des points existants : réingérer les documents. \\
+Champs du payload Qdrant & \texttt{\_\allowbreak{}to\_\allowbreak{}payload()} dans \texttt{qdrant\_\allowbreak{}store.\allowbreak{}py} & Les index de payload ne sont créés que pour \texttt{\_\allowbreak{}INDEXED\_\allowbreak{}FIELDS}. \\
+Étapes du workflow & \texttt{Ingest\allowbreak{}Document\allowbreak{}Use\allowbreak{}Case.\allowbreak{}register()} et \texttt{process()} & Toute nouvelle ressource créée doit être annulée dans \texttt{\_\allowbreak{}compensate()}. \\
+\bottomrule
+\end{longtable}
+
+Après modification, relancer les tests \texttt{test\_\allowbreak{}backend\_\allowbreak{}v2.\allowbreak{}py} (en particulier \texttt{test\_\allowbreak{}saga\_\allowbreak{}*}) et tester un téléversement HTTP complet.
+
+\subsection{Comment modifier le pipeline RAG}
+
+\begin{longtable}{@{}P{0.206\linewidth}P{0.362\linewidth}P{0.362\linewidth}@{}}
+\caption{Tableau : Guide de développement et maintenance}\\
+\toprule
+\textbf{Modification} & \textbf{Fichier} & \textbf{Précautions} \\
+\midrule
+\endhead
+Nombre de passages, seuil & \texttt{TOP\_\allowbreak{}K}, \texttt{SCORE\_\allowbreak{}THRESHOLD} (\texttt{.\allowbreak{}env}) & Le seuil dépend de la métrique et du modèle d'embeddings. \\
+Logique de réponse, refus, score & \texttt{application/\allowbreak{}answer\_\allowbreak{}question.\allowbreak{}py} & Garder le contrôle de « je ne sais pas » en aval du LLM. \\
+Prompt & \texttt{application/\allowbreak{}prompt\_\allowbreak{}builder.\allowbreak{}py} (\texttt{SYSTEM\_\allowbreak{}PROMPT}, \texttt{build\_\allowbreak{}user\_\allowbreak{}prompt}) & Documenter le changement ; le format \texttt{[fichier, p.\allowbreak{}X]} est attendu par le frontend. \\
+Filtres Qdrant & \texttt{qdrant\_\allowbreak{}store.\allowbreak{}py} (\texttt{search}, \texttt{\_\allowbreak{}phase\_\allowbreak{}category\_\allowbreak{}filter}) & Un nouveau champ filtré doit être ajouté à \texttt{\_\allowbreak{}INDEXED\_\allowbreak{}FIELDS}. \\
+Paramètres de génération & \texttt{OLLAMA\_\allowbreak{}*} (\texttt{.\allowbreak{}env}) & Voir section 6.7. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Comment ajouter un modèle local}
+
+\subsubsection{Changer de modèle de génération (Ollama)}
+
+\begin{enumerate}[start=1]
+\item Télécharger le modèle : \texttt{ollama pull <nom:tag>}.
+\item Modifier \texttt{OLLAMA\_\allowbreak{}MODEL} dans \texttt{.\allowbreak{}env}.
+\item Redémarrer le backend. \texttt{GET /\allowbreak{}health} doit afficher \texttt{llm\_\allowbreak{}ready: true}.
+\end{enumerate}
+
+Le modèle doit être compatible avec l'endpoint \texttt{/\allowbreak{}api/\allowbreak{}chat} d'Ollama et accepter les rôles \texttt{system} et \texttt{user}.
+
+\subsubsection{Ajouter un autre fournisseur de LLM}
+
+Créer un adapter qui implémente le port \texttt{LLM} (\texttt{generate(system\_\allowbreak{}prompt, user\_\allowbreak{}prompt) -> str}), en levant \texttt{LLMUnavailable\allowbreak{}Error} pour toute indisponibilité afin que la route \texttt{ask} renvoie \texttt{503}. Puis l'instancier dans \texttt{Container.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}} à la place de \texttt{Ollama\allowbreak{}LLM}. Les tests de \texttt{test\_\allowbreak{}ollama\_\allowbreak{}llm.\allowbreak{}py} servent de modèle : \texttt{httpx.\allowbreak{}Mock\allowbreak{}Transport} permet de simuler le serveur.
+
+\subsubsection{Changer de modèle d'embeddings}
+
+Une modification de dimension impose de recréer toutes les collections :
+
+\begin{enumerate}[start=1]
+\item Modifier \texttt{EMBEDDING\_\allowbreak{}MODEL} et \texttt{EMBEDDING\_\allowbreak{}DIM}.
+\item Les collections existantes ont l'ancienne dimension : \texttt{create\_\allowbreak{}collection()} lève alors \texttt{Value\allowbreak{}Error} (réutilisation refusée). Il faut supprimer les sessions concernées puis réingérer leurs documents.
+\end{enumerate}
+
+Pour un nouvel adapter d'embeddings, implémenter le port \texttt{Embedder} (\texttt{embed\_\allowbreak{}texts}, \texttt{embed\_\allowbreak{}query}) et l'instancier dans \texttt{Container}.
+
+\subsection{Comment accéder aux données}
+
+\subsubsection{SQLite}
+
+\begin{bashcode}
+sqlite3 data/meta.db ".tables"
+sqlite3 -header -column data/meta.db "SELECT id, username, created_at FROM users;"
+sqlite3 -header -column data/meta.db "SELECT id, reference, mode FROM sessions;"
+\end{bashcode}
+
+Pour la lecture pendant que le backend tourne, le mode WAL permet les lectures concurrentes. Ne pas modifier les tables à la main : préférer une route ou un script.
+
+\subsubsection{Qdrant}
+
+\begin{bashcode}
+curl -s http://localhost:6333/collections
+curl -s http://localhost:6333/collections/session_<session_id>
+\end{bashcode}
+
+Le tableau de bord Qdrant est disponible sur \texttt{http:/\allowbreak{}/\allowbreak{}localhost:6333/\allowbreak{}dashboard} si l'interface est activée dans l'image utilisée.
+
+\subsubsection{Fichiers}
+
+Les PDF se trouvent dans \texttt{data/\allowbreak{}raw/\allowbreak{}<session\_\allowbreak{}id>/\allowbreak{}<document\_\allowbreak{}id>/\allowbreak{}original.\allowbreak{}pdf}.
+
+\subsection{Exécuter les tests}
+
+Depuis \texttt{Backend/\allowbreak{}} avec l'environnement virtuel activé :
+
+\begin{bashcode}
+pytest                       # tous les tests
+pytest -m "not ollama"       # sans le test qui exige Ollama
+pytest tests/test_auth_isolation.py -v
+pytest tests/test_backend_v2.py::test_saga_qdrant_ok_sqlite_ko
+\end{bashcode}
+
+\texttt{pytest.\allowbreak{}ini} définit \texttt{testpaths = tests} et \texttt{pythonpath = .\allowbreak{}}. Le marqueur \texttt{ollama} désigne les tests d'intégration avec un serveur Ollama réel. Ils sont ignorés si le modèle est indisponible.
+
+\subsubsection{Fixtures et fakes}
+
+\begin{longtable}{@{}P{0.174\linewidth}P{0.184\linewidth}P{0.572\linewidth}@{}}
+\caption{Tableau : Guide de développement et maintenance}\\
+\toprule
+\textbf{Élément} & \textbf{Fichier} & \textbf{Rôle} \\
+\midrule
+\endhead
+\texttt{Backend} & \texttt{tests/\allowbreak{}support.\allowbreak{}py} & Câblage complet en mémoire : SQLite dans \texttt{tmp\_\allowbreak{}path}, \texttt{Qdrant\allowbreak{}Client(location=":memory:")}, parseur et chunker réels, \texttt{Fake\allowbreak{}Embedder}, \texttt{Fake\allowbreak{}LLM}, horloge contrôlable \\
+\texttt{backend} & \texttt{tests/\allowbreak{}conftest.\allowbreak{}py} & Instance de \texttt{Backend} par test \\
+\texttt{app} & \texttt{tests/\allowbreak{}conftest.\allowbreak{}py} & Application FastAPI avec \texttt{dependency\_\allowbreak{}overrides} pointant vers \texttt{backend} \\
+\texttt{anon\_\allowbreak{}client} & \texttt{tests/\allowbreak{}conftest.\allowbreak{}py} & \texttt{Test\allowbreak{}Client} sans authentification (sans \texttt{with}, donc sans lifespan réel) \\
+\texttt{client} & \texttt{tests/\allowbreak{}conftest.\allowbreak{}py} & Client authentifié en tant qu'\texttt{alice} \\
+\texttt{make\_\allowbreak{}client(token)} & \texttt{tests/\allowbreak{}conftest.\allowbreak{}py} & Fabrique de clients pour un jeton donné \\
+\bottomrule
+\end{longtable}
+
+Les tests ne démarrent ni Qdrant ni Ollama, sauf \texttt{test\_\allowbreak{}o8\_\allowbreak{}real\_\allowbreak{}local\_\allowbreak{}generation}.
+
+\subsubsection{Fichiers de tests}
+
+\begin{longtable}{@{}P{0.268\linewidth}P{0.662\linewidth}@{}}
+\caption{Tableau : Guide de développement et maintenance}\\
+\toprule
+\textbf{Fichier} & \textbf{Contenu} \\
+\midrule
+\endhead
+\texttt{test\_\allowbreak{}auth\_\allowbreak{}isolation.\allowbreak{}py} & Inscription, connexion, jetons (hash, expiration, révocation), anti brute-force, isolation des sessions \\
+\texttt{test\_\allowbreak{}backend\_\allowbreak{}v2.\allowbreak{}py} & Isolation des collections, suppression, Saga, uploads concurrents, E2E HTTP \\
+\texttt{test\_\allowbreak{}ollama\_\allowbreak{}llm.\allowbreak{}py} & Payload envoyé à Ollama, retry sur connexion, timeouts, modèle absent, 503 de la route \texttt{ask} \\
+\bottomrule
+\end{longtable}
+
+\subsection{Scripts de maintenance}
+
+\begin{longtable}{@{}P{0.429\linewidth}P{0.501\linewidth}@{}}
+\caption{Tableau : Guide de développement et maintenance}\\
+\toprule
+\textbf{Script} & \textbf{Usage} \\
+\midrule
+\endhead
+\texttt{scripts/\allowbreak{}offline\_\allowbreak{}assets.\allowbreak{}py --prefetch} & Téléchargement et préchargement (en ligne) \\
+\texttt{scripts/\allowbreak{}offline\_\allowbreak{}assets.\allowbreak{}py --check} & Vérification de l'environnement hors ligne \\
+\texttt{scripts/\allowbreak{}run\_\allowbreak{}offline.\allowbreak{}sh} & Lancement de l'API en mode hors ligne \\
+\texttt{scripts/\allowbreak{}migrate\_\allowbreak{}v2\_\allowbreak{}add\_\allowbreak{}users.\allowbreak{}py --username <nom>} & Migration d'une base sans \texttt{sessions.\allowbreak{}user\_\allowbreak{}id} (backend arrêté) \\
+\bottomrule
+\end{longtable}
+
+Le script de migration crée une sauvegarde de la base avant toute modification. Le conserver jusqu'à vérification complète.
+
+\subsection{Maintenance des dépendances}
+
+\begin{itemize}
+\item \texttt{requirements.\allowbreak{}txt} déclare \texttt{Flag\allowbreak{}Embedding} et \texttt{llama-index-vector-stores-qdrant}, qui ne sont pas utilisés par le code. Les supprimer après vérification des tests.
+\item \texttt{numpy} est importé directement par \texttt{pdf\_\allowbreak{}parser.\allowbreak{}py} sans être déclaré dans \texttt{requirements.\allowbreak{}txt} : il est installé comme dépendance transitive.
+\item Les bornes \texttt{>=} autorisent les mises à jour majeures. Figer les versions testées (\texttt{pip freeze}) pour les environnements de production.
+\item Vérifier la compatibilité de \texttt{qdrant-client} : la recherche utilise \texttt{query\_\allowbreak{}points}, car \texttt{search} est retiré des versions récentes.
+\end{itemize}
+
+\subsection{Particularités d'exploitation}
+
+\begin{itemize}
+\item \textbf{Un seul processus.} Le compteur d'échecs de connexion et le cache du \texttt{Container} sont en mémoire de chaque processus : avec plusieurs workers Uvicorn, chaque processus dispose de son propre compteur et de son propre cache.
+\item \textbf{Chemins relatifs.} Lancer le backend depuis \texttt{Backend/\allowbreak{}}. Sinon, une nouvelle base vide est créée.
+\item \textbf{Coût de l'ingestion.} L'ingestion est synchrone dans la requête HTTP. Un gros PDF scanné peut dépasser le délai client de 120 secondes. Le traitement en tâche de fond n'est pas implémenté.
+\item \textbf{Pas de migrations automatiques.} Toute modification de colonne existante exige un script dédié.
+\end{itemize}
+
+\medskip\hrule\medskip
+
+\section{Dépannage}
+
+Ce chapitre recense les erreurs les plus fréquentes, leur cause probable et la procédure de résolution. Les messages cités sont ceux renvoyés par le code.
+
+\subsection{Démarrage}
+
+\begin{longtable}{@{}P{0.310\linewidth}P{0.310\linewidth}P{0.310\linewidth}@{}}
+\caption{Tableau : Dépannage}\\
+\toprule
+\textbf{Symptôme} & \textbf{Cause probable} & \textbf{Solution} \\
+\midrule
+\endhead
+Log \texttt{LLM local indisponible (llama3.\allowbreak{}2:3b sur http:/\allowbreak{}/\allowbreak{}localhost:11434)} & Ollama n'est pas lancé, ou le modèle n'est pas installé & \texttt{ollama serve}, puis \texttt{ollama pull llama3.\allowbreak{}2:3b}. Le backend démarre quand même. \\
+\texttt{GET /\allowbreak{}health} renvoie \texttt{"llm\_\allowbreak{}ready": false} & Idem, ou \texttt{OLLAMA\_\allowbreak{}BASE\_\allowbreak{}URL} incorrect & Vérifier \texttt{curl http:/\allowbreak{}/\allowbreak{}localhost:11434/\allowbreak{}api/\allowbreak{}tags}. \\
+Le démarrage échoue pendant la construction du \texttt{Container} & Modèle bge-m3 absent du cache alors que \texttt{HF\_\allowbreak{}HUB\_\allowbreak{}OFFLINE=1} est défini, ou téléchargement interrompu & Lancer \texttt{python scripts/\allowbreak{}offline\_\allowbreak{}assets.\allowbreak{}py --prefetch} en ligne. \\
+\texttt{OCR désactivé : Tesseract indisponible} & Binaire \texttt{tesseract} absent du \texttt{PATH} & \texttt{sudo apt install tesseract-ocr}. \\
+\texttt{Langue(s) Tesseract absente(s) : ara} & Données de langue manquantes & \texttt{sudo apt install tesseract-ocr-ara}, puis \texttt{tesseract --list-langs}. \\
+\texttt{Échec RÉEL création index payload .\allowbreak{}.\allowbreak{}.\allowbreak{}} dans les logs & Erreur Qdrant lors de la création d'un index & Vérifier les logs de Qdrant. La collection reste utilisable, mais les filtres peuvent être plus lents. \\
+Erreur de connexion à \texttt{localhost:6333} au premier usage & Qdrant n'est pas démarré & Lancer Qdrant (voir 8.4). Qdrant n'est pas vérifié au démarrage. \\
+\bottomrule
+\end{longtable}
+
+Vérification globale :
+
+\begin{bashcode}
+python scripts/offline_assets.py --check
+\end{bashcode}
+
+\subsection{Interrogation RAG}
+
+\begin{longtable}{@{}P{0.135\linewidth}P{0.276\linewidth}P{0.243\linewidth}P{0.276\linewidth}@{}}
+\caption{Tableau : Dépannage}\\
+\toprule
+\textbf{Code} & \textbf{Message} & \textbf{Cause} & \textbf{Solution} \\
+\midrule
+\endhead
+\texttt{503} & \texttt{Ollama injoignable (le service ollama serve est-il lancé ?).\allowbreak{}} & Ollama n'écoute pas sur \texttt{OLLAMA\_\allowbreak{}BASE\_\allowbreak{}URL} & \texttt{ollama serve} \\
+\texttt{503} & \texttt{Modèle « llama3.\allowbreak{}2:3b » absent : exécuter ollama pull llama3.\allowbreak{}2:3b.\allowbreak{}} & Modèle non téléchargé & \texttt{ollama pull llama3.\allowbreak{}2:3b} \\
+\texttt{503} & \texttt{Délai de génération dépassé pour le modèle local.\allowbreak{}} & Machine trop lente pour la génération & Augmenter \texttt{OLLAMA\_\allowbreak{}TIMEOUT\_\allowbreak{}S}, réduire \texttt{OLLAMA\_\allowbreak{}NUM\_\allowbreak{}PREDICT}, vérifier la charge CPU \\
+\texttt{503} & \texttt{Réponse vide du modèle local.\allowbreak{}} & Le modèle n'a rien produit & Réessayer ; vérifier les logs Ollama \\
+\texttt{503} & \texttt{Erreur Ollama 500 : .\allowbreak{}.\allowbreak{}.\allowbreak{}} & Erreur côté Ollama (mémoire insuffisante, par exemple) & Consulter les logs Ollama \\
+\texttt{422} & Validation & Question de moins de 3 caractères & Corriger la requête \\
+\texttt{200} avec \texttt{est\_\allowbreak{}repondu: false} & Refus normal & Aucun passage au-dessus de \texttt{SCORE\_\allowbreak{}THRESHOLD} (0,37) & Voir la section suivante \\
+\bottomrule
+\end{longtable}
+
+\subsubsection{La réponse est « Je ne sais pas » alors que le document contient l'information}
+
+Vérifier dans l'ordre :
+
+\begin{enumerate}[start=1]
+\item \textbf{Statut du document.} \texttt{GET /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}documents} : le statut doit être \texttt{indexe}. Un document absent de la liste a échoué pendant l'ingestion.
+\item \textbf{Filtres.} Si \texttt{phase} ou \texttt{category} est fourni, il doit correspondre exactement aux valeurs enregistrées au téléversement. Les valeurs sont sensibles à la casse.
+\item \textbf{Qualité de l'extraction.} \texttt{GET /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}messages} ne montre pas les passages : utiliser \texttt{POST /\allowbreak{}ask} et examiner \texttt{passages}, ou interroger Qdrant directement. Un PDF scanné de mauvaise qualité produit un texte OCR dégradé.
+\item \textbf{Formulation.} Reformuler la question avec les termes du document. Le score est un cosinus entre embeddings : une question très courte ou très générale obtient souvent un score faible.
+\item \textbf{Seuil.} Le seuil est défini par \texttt{SCORE\_\allowbreak{}THRESHOLD}. Le réduire augmente le nombre de réponses, mais aussi le risque de passages hors sujet.
+\end{enumerate}
+
+\subsection{Ingestion documentaire}
+
+\begin{longtable}{@{}P{0.056\linewidth}P{0.193\linewidth}P{0.341\linewidth}P{0.341\linewidth}@{}}
+\caption{Tableau : Dépannage}\\
+\toprule
+\textbf{Code} & \textbf{Message} & \textbf{Cause} & \textbf{Solution} \\
+\midrule
+\endhead
+\texttt{400} & \texttt{Seuls les PDF sont acceptés.\allowbreak{}} & Le \texttt{Content-Type} de la requête n'est pas \texttt{application/\allowbreak{}pdf} & Dans curl : \texttt{-F "file=@fichier.\allowbreak{}pdf;type=application/\allowbreak{}pdf"}. Dans le navigateur, vérifier le type du \texttt{File} envoyé. \\
+\texttt{400} & \texttt{Le fichier PDF est vide.\allowbreak{}} & Fichier de taille nulle & Vérifier le fichier source. \\
+\texttt{422} & Message de \texttt{Value\allowbreak{}Error} & Erreur de valeur pendant le traitement & Lire le message et les logs de l'instance \\
+\texttt{500} & \texttt{Échec du traitement du document.\allowbreak{}} & Erreur pendant l'ingestion : PDF corrompu, Qdrant ou SQLite indisponible, erreur de l'embedder & Consulter les logs (\texttt{logger.\allowbreak{}exception}) ; la Saga a déjà nettoyé le document. Corriger puis retéléverser. \\
+\texttt{500} & Échec sur l'ouverture du PDF & Fichier qui n'est pas un PDF réel, malgré le \texttt{Content-Type} & Vérifier le fichier avec \texttt{pdfinfo} \\
+\bottomrule
+\end{longtable}
+
+Un PDF rejeté ne laisse aucune trace dans \texttt{data/\allowbreak{}raw/\allowbreak{}} ni dans la liste des documents. Une absence de trace après un échec est donc normale.
+
+\subsubsection{Qualité de l'OCR}
+
+\begin{itemize}
+\item Les pages scannées sont détectées automatiquement. Si le texte OCR est mauvais, vérifier que \texttt{OCR\_\allowbreak{}LANGUAGES} contient les langues du document, et que \texttt{tesseract --list-langs} les affiche.
+\item Un tampon ou une écriture manuscrite peuvent dégrader la lecture : l'encre colorée est traitée séparément, mais la qualité reste dépendante du scan.
+\end{itemize}
+
+\subsection{Sessions et documents}
+
+\begin{longtable}{@{}P{0.294\linewidth}P{0.294\linewidth}P{0.294\linewidth}P{0.048\linewidth}@{}}
+\caption{Tableau : Dépannage}\\
+\toprule
+\textbf{Code} & \textbf{Message} & \textbf{Cause} & \textbf{Solution} \\
+\midrule
+\endhead
+\texttt{404} \texttt{Session introuvable: <id>} & Session inexistante, \textbf{ou appartenant à un autre compte} & Vérifier l'identifiant et le jeton utilisé. Le backend ne distingue pas les deux cas. &  \\
+\texttt{404} \texttt{Document introuvable: <id>} & Document absent de cette session & Vérifier que l'identifiant de session est correct. &  \\
+\texttt{500} \texttt{Échec de création de la session (collection Qdrant indisponible ?).\allowbreak{}} & Qdrant injoignable & Démarrer Qdrant. La session SQLite a été supprimée par la compensation : relancer la création. &  \\
+\texttt{500} \texttt{Échec de suppression de la session .\allowbreak{}.\allowbreak{}.\allowbreak{} État conservé, réessayez.\allowbreak{}} & Qdrant injoignable pendant la suppression & Démarrer Qdrant, puis relancer le \texttt{DELETE}. Rien n'a été supprimé. &  \\
+\texttt{500} \texttt{Échec de suppression du document .\allowbreak{}.\allowbreak{}.\allowbreak{} État conservé, réessayez.\allowbreak{}} & Idem pour un document & Idem &  \\
+Session absente après redémarrage & Lancement depuis un autre dossier : une nouvelle \texttt{data/\allowbreak{}meta.\allowbreak{}db} a été créée & Relancer depuis \texttt{Backend/\allowbreak{}}. Retrouver la base d'origine. &  \\
+\texttt{Value\allowbreak{}Error: Collection session\_\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{} existe avec dim=.\allowbreak{}.\allowbreak{}.\allowbreak{} != 1024} & \texttt{EMBEDDING\_\allowbreak{}DIM} ou le modèle a changé & Rétablir la dimension d'origine, ou supprimer et réingérer la session (voir 9.9). &  \\
+\bottomrule
+\end{longtable}
+
+\subsection{Authentification}
+
+\begin{longtable}{@{}P{0.294\linewidth}P{0.294\linewidth}P{0.294\linewidth}P{0.048\linewidth}@{}}
+\caption{Tableau : Dépannage}\\
+\toprule
+\textbf{Code} & \textbf{Message} & \textbf{Cause} & \textbf{Solution} \\
+\midrule
+\endhead
+\texttt{401} \texttt{Authentification requise.\allowbreak{}} & En-tête \texttt{Authorization} absent ou non \texttt{Bearer} & Ajouter \texttt{Authorization: Bearer <token>} &  \\
+\texttt{401} \texttt{Connexion expirée ou jeton invalide.\allowbreak{} Reconnectez-vous.\allowbreak{}} & Jeton expiré (480 minutes par défaut), révoqué par \texttt{logout}, ou inconnu & Se reconnecter. &  \\
+\texttt{401} \texttt{Identifiants invalides.\allowbreak{}} & Nom ou mot de passe incorrect & Le message ne précise jamais lequel est faux. &  \\
+\texttt{429} \texttt{Trop de tentatives de connexion.\allowbreak{} Réessayez dans quelques minutes.\allowbreak{}} & Cinq échecs dans les 15 dernières minutes pour ce nom & Attendre 15 minutes, ou redémarrer le backend (le compteur est en mémoire). &  \\
+\texttt{403} \texttt{Inscription désactivée.\allowbreak{}} & \texttt{AUTH\_\allowbreak{}ALLOW\_\allowbreak{}REGISTRATION=false} & Créer le compte par un autre moyen, ou réactiver l'inscription. &  \\
+\texttt{409} \texttt{Nom d'utilisateur déjà utilisé.\allowbreak{}} & Nom déjà pris, sans tenir compte de la casse & Choisir un autre nom. &  \\
+\texttt{422} sur \texttt{/\allowbreak{}auth/\allowbreak{}register} & Nom hors de \texttt{[A-Za-z0-9.\allowbreak{}\_\allowbreak{}-]\{3,32\}} ou mot de passe hors de 8 à 128 caractères & Corriger la saisie. &  \\
+\bottomrule
+\end{longtable}
+
+\subsection{Base de données SQLite}
+
+\begin{longtable}{@{}P{0.292\linewidth}P{0.316\linewidth}P{0.321\linewidth}@{}}
+\caption{Tableau : Dépannage}\\
+\toprule
+\textbf{Symptôme} & \textbf{Cause} & \textbf{Solution} \\
+\midrule
+\endhead
+\texttt{database is locked} & Écriture concurrente prolongée au-delà de \texttt{busy\_\allowbreak{}timeout} (30 s) & Vérifier qu'aucun autre processus (script de migration, outil graphique) n'écrit dans la base. \\
+Erreur de contrainte à la suppression d'un utilisateur & \texttt{sessions.\allowbreak{}user\_\allowbreak{}id} est en \texttt{RESTRICT} & Supprimer d'abord les sessions (via l'API ou la base), puis l'utilisateur. \\
+Fichiers \texttt{meta.\allowbreak{}db-wal} et \texttt{meta.\allowbreak{}db-shm} présents & Mode WAL normal & Ne pas les supprimer pendant que le backend tourne. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Frontend et CORS}
+
+\begin{longtable}{@{}P{0.301\linewidth}P{0.315\linewidth}P{0.315\linewidth}@{}}
+\caption{Tableau : Dépannage}\\
+\toprule
+\textbf{Symptôme} & \textbf{Cause} & \textbf{Solution} \\
+\midrule
+\endhead
+Erreur CORS dans le navigateur & Le frontend ne tourne pas sur \texttt{localhost:5173} ou \texttt{127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:5173} & Lancer le frontend sur ce port, ou modifier \texttt{allow\_\allowbreak{}origins} dans \texttt{main.\allowbreak{}py}. \\
+Le frontend n'atteint pas l'API & \texttt{VITE\_\allowbreak{}API\_\allowbreak{}URL} pointe ailleurs que \texttt{http:/\allowbreak{}/\allowbreak{}localhost:8000} & Définir \texttt{VITE\_\allowbreak{}API\_\allowbreak{}URL} dans l'environnement du frontend. \\
+Requêtes d'upload ou de question qui expirent côté client & Ingestion ou génération plus longues que le délai du client (120 s) & Réduire la taille des PDF, utiliser un modèle plus léger, ou augmenter le délai côté client. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Diagnostic général}
+
+Procédure recommandée :
+
+\begin{enumerate}[start=1]
+\item Vérifier les services : \texttt{curl http:/\allowbreak{}/\allowbreak{}127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:8000/\allowbreak{}health}, \texttt{curl http:/\allowbreak{}/\allowbreak{}localhost:6333/\allowbreak{}collections}, \texttt{curl http:/\allowbreak{}/\allowbreak{}localhost:11434/\allowbreak{}api/\allowbreak{}tags}.
+\item Consulter les logs du backend : chaque erreur 500 est journalisée avec sa trace (\texttt{logger.\allowbreak{}exception}).
+\item Vérifier la configuration effective (\texttt{.\allowbreak{}env} et variables d'environnement) : \texttt{DATABASE\_\allowbreak{}URL} et les chemins relatifs dépendent du répertoire de lancement.
+\item Reproduire avec \texttt{curl} avant de modifier le frontend.
+\item Lancer les tests : \texttt{pytest -m "not ollama"} depuis \texttt{Backend/\allowbreak{}}.
+\end{enumerate}
+

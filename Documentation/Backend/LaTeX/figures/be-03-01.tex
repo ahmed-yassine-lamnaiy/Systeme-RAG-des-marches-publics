@@ -1,0 +1,18 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.953}{%
+\begin{tikzpicture}[
+  ent/.style={draw=primary, fill=accent, rounded corners=2pt, align=left, font=\scriptsize, inner sep=3pt},
+  rel/.style={draw=black!60, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[ent] (nusers) at (0.00,-1.55) {\textbf{users} \\ id : string PK \\ username : string UK \\ password\_hash : string \\ created\_at : datetime};
+\node[ent] (nauthx95xtokens) at (5.42,-1.55) {\textbf{auth\_tokens} \\ token\_hash : string PK \\ user\_id : string FK \\ created\_at : datetime \\ expires\_at : datetime};
+\node[ent] (nsessions) at (10.84,-1.55) {\textbf{sessions} \\ id : string PK \\ user\_id : string FK \\ reference : string \\ mode : string \\ created\_at : datetime \\ updated\_at : datetime};
+\node[ent] (ndocuments) at (0.00,-6.65) {\textbf{documents} \\ id : string PK \\ session\_id : string FK \\ nom\_fichier : string \\ chemin\_disque : string \\ hash : string \\ type : string \\ statut : string \\ nb\_pages : int \\ phase : string \\ category : string \\ cree\_le : datetime};
+\node[ent] (nmessages) at (5.42,-6.65) {\textbf{messages} \\ id : string PK \\ session\_id : string FK \\ role : string \\ content : text \\ score\_confiance : float \\ created\_at : datetime};
+\node[ent] (nchunks) at (10.84,-6.65) {\textbf{chunks} \\ id : string PK \\ document\_id : string FK \\ page : int \\ position : int \\ id\_point\_qdrant : string \\ element\_type : string \\ phase : string \\ category : string};
+\draw[rel] (nusers) -- node[el] {possède (CASCADE)} (nauthx95xtokens);
+\draw[rel] (nusers) -- node[el] {possède (RESTRICT)} (nsessions);
+\draw[rel] (nsessions) -- node[el] {contient (CASCADE)} (ndocuments);
+\draw[rel] (nsessions) -- node[el] {historise (CASCADE)} (nmessages);
+\draw[rel] (ndocuments) -- node[el] {découpe en (CASCADE)} (nchunks);
+\end{tikzpicture}}

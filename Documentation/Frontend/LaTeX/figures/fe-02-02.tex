@@ -1,0 +1,49 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.995}{%
+\begin{tikzpicture}[
+  ph/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  ll/.style={dashed, draw=black!40},
+  ma/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  mr/.style={->, >=stealth, dashed, draw=black!70, line width=0.5pt},
+  ml/.style={font=\scriptsize, align=center, inner sep=1pt},
+  bl/.style={font=\tiny\itshape, text=primary, anchor=west}]
+\node[ph, text width=2.25cm] (hnB) at (1.70,-0.43) {Navigateur};
+\draw[ll] (1.70,-0.76) -- (1.70,-10.88);
+\node[ph, text width=2.25cm] (hnM) at (4.25,-0.43) {main.jsx};
+\draw[ll] (4.25,-0.76) -- (4.25,-10.88);
+\node[ph, text width=2.25cm] (hnAP) at (6.80,-0.43) {Auth\-Provider};
+\draw[ll] (6.80,-0.76) -- (6.80,-10.88);
+\node[ph, text width=2.25cm] (hnTS) at (9.35,-0.43) {token\-Store};
+\draw[ll] (9.35,-0.76) -- (9.35,-10.88);
+\node[ph, text width=2.25cm] (hnAPI) at (11.90,-0.43) {services/\allowbreak{}api.js};
+\draw[ll] (11.90,-0.76) -- (11.90,-10.88);
+\node[ph, text width=2.25cm] (hnBE) at (14.45,-0.43) {Backend};
+\draw[ll] (14.45,-0.76) -- (14.45,-10.88);
+\node[ml, anchor=south, text width=2.30cm] at (2.98,-1.22) {chargement de \\ index.html};
+\draw[ma] (1.70,-1.26) -- (4.25,-1.26);
+\node[ml, anchor=south, text width=2.30cm] at (5.53,-1.94) {rendu des \\ fournisseurs};
+\draw[ma] (4.25,-1.98) -- (6.80,-1.98);
+\node[ml, anchor=south, text width=2.30cm] at (8.07,-2.66) {load\-Auth() \\ (session\-Storage \\ rag.auth)};
+\draw[ma] (6.80,-2.70) -- (9.35,-2.70);
+\node[bl] at (0.05,-3.62) {alt : aucun jeton valide};
+\node[ml, anchor=south, text width=4.85cm] at (4.25,-4.08) {status = anonymous, \\ Login\-Page};
+\draw[mr] (6.80,-4.12) -- (1.70,-4.12);
+\node[bl] at (0.05,-4.84) {else : jeton présent};
+\node[ml, anchor=south, text width=4.85cm] at (4.25,-5.30) {status = checking, \\ Full\-Screen\-Spinner};
+\draw[mr] (6.80,-5.34) -- (1.70,-5.34);
+\node[ml, anchor=south, text width=4.85cm] at (9.35,-6.02) {get\-Me()};
+\draw[ma] (6.80,-6.06) -- (11.90,-6.06);
+\node[ml, anchor=south, text width=2.30cm] at (13.17,-6.54) {GET /\allowbreak{}auth/\allowbreak{}me \\ (Bearer)};
+\draw[ma] (11.90,-6.58) -- (14.45,-6.58);
+\node[bl] at (0.05,-7.30) {alt : 200 OK};
+\node[ml, anchor=south, text width=2.30cm] at (13.17,-7.76) {User\-Response};
+\draw[mr] (14.45,-7.80) -- (11.90,-7.80);
+\node[ml, anchor=south, text width=4.85cm] at (4.25,-8.28) {status = authenticated, \\ espace utilisateur};
+\draw[mr] (6.80,-8.32) -- (1.70,-8.32);
+\node[bl] at (0.05,-9.04) {else : erreur ou 401};
+\node[ml, anchor=south, text width=2.30cm] at (8.07,-9.50) {clear\-Auth()};
+\draw[ma] (6.80,-9.54) -- (9.35,-9.54);
+\node[ml, anchor=south, text width=4.85cm] at (4.25,-10.02) {status = anonymous, \\ Login\-Page};
+\draw[mr] (6.80,-10.06) -- (1.70,-10.06);
+\end{tikzpicture}
+}

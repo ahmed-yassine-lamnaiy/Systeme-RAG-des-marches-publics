@@ -1,0 +1,25 @@
+% Glossaire du frontend.
+\chapter*{Glossaire}
+\addcontentsline{toc}{chapter}{Glossaire}\label{ch:glossaire}
+
+\begin{longtable}{@{}P{0.26\linewidth}P{0.70\linewidth}@{}}
+\caption{Glossaire technique du frontend}\label{tab:glossaire-frontend}\\
+\toprule \textbf{Terme} & \textbf{Définition dans ce frontend} \\ \midrule
+\endfirsthead
+\toprule \textbf{Terme} & \textbf{Définition dans ce frontend} \\ \midrule
+\endhead
+\bottomrule
+\endfoot
+Axios & Client HTTP utilisé par \texttt{services/api.js}, avec intercepteurs de requête et de réponse. \\
+Contexte React & Mécanisme de partage d'état entre composants (\texttt{ThemeContext}, \texttt{AuthProvider}). \\
+Garde d'authentification & Logique de \texttt{App.jsx} qui choisit entre spinner, connexion et espace utilisateur. \\
+Hook personnalisé & Fonction \texttt{use*} regroupant la logique d'un domaine (\texttt{useSessions}, \texttt{useDocuments}, \texttt{useChat}). \\
+Mode CLASSIC & Mode de session sans phase ni catégorie imposées. \\
+Mode GUIDED & Mode de session avec choix de la phase et de la catégorie pour les documents et les questions. \\
+Moteur d'upload & Classe \texttt{UploadEngine} gérant la file, la concurrence et l'annulation des téléversements. \\
+Jeton Bearer & Jeton envoyé dans l'en-tête \texttt{Authorization: Bearer <jeton>}. \\
+Normalisation & Conversion des champs \texttt{snake\_case} du backend en propriétés \texttt{camelCase}. \\
+Pastille de source & Élément \texttt{CitationChip} affichant le fichier et la page d'un passage cité. \\
+Session & Un marché public, créé et géré via l'API backend. \\
+Tiroir des documents & Panneau latéral \texttt{DocumentsDrawer} listant et téléversant les documents de la session. \\
+\end{longtable}

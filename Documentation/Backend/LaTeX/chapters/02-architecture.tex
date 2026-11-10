@@ -1,0 +1,207 @@
+% Généré par md2latex.py à partir de 02-Architecture.md. Ne pas modifier à la main.
+\chapter{Architecture logicielle}
+
+\section{Organisation générale}
+
+Le code est situé dans \texttt{Backend/\allowbreak{}app/\allowbreak{}}. Tous les dossiers de paquet contiennent un \texttt{\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}py}.
+
+\begin{longtable}{@{}P{0.248\linewidth}P{0.341\linewidth}P{0.341\linewidth}@{}}
+\caption{Tableau : Organisation générale}\\
+\toprule
+\textbf{Module / Fichier} & \textbf{Responsabilité} & \textbf{Principaux composants} \\
+\midrule
+\endhead
+\texttt{main.\allowbreak{}py} & Point d'entrée FastAPI, lifespan, CORS, montage des routeurs & \texttt{app}, \texttt{lifespan}, \texttt{health()} \\
+\texttt{config.\allowbreak{}py} & Configuration typée lue depuis \texttt{.\allowbreak{}env} & \texttt{Settings}, \texttt{get\_\allowbreak{}settings()} \\
+\texttt{container.\allowbreak{}py} & Composition root : construction et câblage des composants & \texttt{Container}, \texttt{get\_\allowbreak{}container()}, fournisseurs \texttt{get\_\allowbreak{}*()} \\
+\texttt{logging\_\allowbreak{}config.\allowbreak{}py} & Configuration du logging & \texttt{setup\_\allowbreak{}logging()} \\
+\texttt{api/\allowbreak{}deps.\allowbreak{}py} & Authentification et contrôle de propriété des sessions & \texttt{get\_\allowbreak{}bearer\_\allowbreak{}token()}, \texttt{get\_\allowbreak{}current\_\allowbreak{}user()}, \texttt{get\_\allowbreak{}session\_\allowbreak{}or\_\allowbreak{}404()} \\
+\texttt{api/\allowbreak{}schemas.\allowbreak{}py} & DTO Pydantic des requêtes et réponses & \texttt{Register\allowbreak{}Request}, \texttt{Login\allowbreak{}Request}, \texttt{Token\allowbreak{}Response}, \texttt{Session\allowbreak{}Create}, \texttt{Ask\allowbreak{}Request}, \texttt{Ask\allowbreak{}Response}, etc. \\
+\texttt{api/\allowbreak{}routes/\allowbreak{}auth.\allowbreak{}py} & Comptes et jetons & \texttt{register}, \texttt{login}, \texttt{logout}, \texttt{me} \\
+\texttt{api/\allowbreak{}routes/\allowbreak{}sessions.\allowbreak{}py} & Cycle de vie des sessions & \texttt{create\_\allowbreak{}session}, \texttt{list\_\allowbreak{}sessions}, \texttt{get\_\allowbreak{}session}, \texttt{delete\_\allowbreak{}session} \\
+\texttt{api/\allowbreak{}routes/\allowbreak{}documents.\allowbreak{}py} & Documents d'une session & \texttt{upload\_\allowbreak{}document}, \texttt{list\_\allowbreak{}documents}, \texttt{delete\_\allowbreak{}document} \\
+\texttt{api/\allowbreak{}routes/\allowbreak{}ask.\allowbreak{}py} & Question RAG & \texttt{ask} \\
+\texttt{api/\allowbreak{}routes/\allowbreak{}messages.\allowbreak{}py} & Historique d'une session & \texttt{list\_\allowbreak{}messages} \\
+\texttt{application/\allowbreak{}auth\_\allowbreak{}service.\allowbreak{}py} & Comptes, jetons, anti brute-force & \texttt{Auth\allowbreak{}Service}, \texttt{hash\_\allowbreak{}token()}, \texttt{normalize\_\allowbreak{}username()} \\
+\texttt{application/\allowbreak{}manage\_\allowbreak{}session.\allowbreak{}py} & Création et suppression de session sur SQLite et Qdrant & \texttt{Session\allowbreak{}Service} \\
+\texttt{application/\allowbreak{}ingest\_\allowbreak{}document.\allowbreak{}py} & Pipeline d'ingestion et Saga & \texttt{Ingest\allowbreak{}Document\allowbreak{}Use\allowbreak{}Case} \\
+\texttt{application/\allowbreak{}answer\_\allowbreak{}question.\allowbreak{}py} & Pipeline RAG & \texttt{Answer\allowbreak{}Question\allowbreak{}Use\allowbreak{}Case} \\
+\texttt{application/\allowbreak{}prompt\_\allowbreak{}builder.\allowbreak{}py} & Prompt système et prompt utilisateur & \texttt{SYSTEM\_\allowbreak{}PROMPT}, \texttt{build\_\allowbreak{}context()}, \texttt{build\_\allowbreak{}user\_\allowbreak{}prompt()} \\
+\texttt{domain/\allowbreak{}entities.\allowbreak{}py} & Entités métier & \texttt{User}, \texttt{Auth\allowbreak{}Token}, \texttt{Session}, \texttt{Document}, \texttt{Chunk}, \texttt{Passage}, \texttt{Reponse}, \texttt{Message} \\
+\texttt{domain/\allowbreak{}value\_\allowbreak{}objects.\allowbreak{}py} & Énumérations & \texttt{Document\allowbreak{}Type}, \texttt{Document\allowbreak{}Statut}, \texttt{Session\allowbreak{}Mode}, \texttt{Phase} \\
+\texttt{domain/\allowbreak{}ports.\allowbreak{}py} & Interfaces (Protocol) des dépendances & \texttt{File\allowbreak{}Store}, \texttt{Document\allowbreak{}Parser}, \texttt{Chunker}, \texttt{Embedder}, \texttt{Session\allowbreak{}Vector\allowbreak{}Store}, \texttt{Session\allowbreak{}Repository}, \texttt{Document\allowbreak{}Repository}, \texttt{Message\allowbreak{}Repository}, \texttt{User\allowbreak{}Repository}, \texttt{Auth\allowbreak{}Token\allowbreak{}Repository}, \texttt{Password\allowbreak{}Hasher}, \texttt{LLM} \\
+\texttt{domain/\allowbreak{}errors.\allowbreak{}py} & Erreurs métier & \texttt{Domain\allowbreak{}Error} et ses sous-classes \\
+\texttt{domain/\allowbreak{}layout.\allowbreak{}py} & Représentation de la mise en page extraite & \texttt{Element\allowbreak{}Type}, \texttt{Layout\allowbreak{}Element}, \texttt{Page\allowbreak{}Content} \\
+\texttt{domain/\allowbreak{}collections.\allowbreak{}py} & Nommage unique des collections Qdrant & \texttt{get\_\allowbreak{}session\_\allowbreak{}collection\_\allowbreak{}name()} \\
+\texttt{infrastructure/\allowbreak{}db/\allowbreak{}models.\allowbreak{}py} & Modèles SQLAlchemy & \texttt{User\allowbreak{}Model}, \texttt{Auth\allowbreak{}Token\allowbreak{}Model}, \texttt{Session\allowbreak{}Model}, \texttt{Document\allowbreak{}Model}, \texttt{Chunk\allowbreak{}Model}, \texttt{Message\allowbreak{}Model} \\
+\texttt{infrastructure/\allowbreak{}db/\allowbreak{}session.\allowbreak{}py} & Moteur SQLite, PRAGMA, fabrique de sessions & \texttt{build\_\allowbreak{}engine()}, \texttt{build\_\allowbreak{}session\_\allowbreak{}factory()} \\
+\texttt{infrastructure/\allowbreak{}db/\allowbreak{}sqlite\_\allowbreak{}*\_\allowbreak{}repository.\allowbreak{}py} & Adapters SQLite des ports & \texttt{Sqlite\allowbreak{}User\allowbreak{}Repository}, \texttt{Sqlite\allowbreak{}Auth\allowbreak{}Token\allowbreak{}Repository}, \texttt{Sqlite\allowbreak{}Session\allowbreak{}Repository}, \texttt{Sqlite\allowbreak{}Document\allowbreak{}Repository}, \texttt{Sqlite\allowbreak{}Message\allowbreak{}Repository} \\
+\texttt{infrastructure/\allowbreak{}embeddings/\allowbreak{}embedder.\allowbreak{}py} & Embeddings bge-m3 & \texttt{Hugging\allowbreak{}Face\allowbreak{}Embedder} (alias \texttt{Bge\allowbreak{}Embedder}) \\
+\texttt{infrastructure/\allowbreak{}parsing/\allowbreak{}pdf\_\allowbreak{}parser.\allowbreak{}py} & Extraction PDF, OCR, tableaux & \texttt{Py\allowbreak{}Mu\allowbreak{}Pdf\allowbreak{}Parser} \\
+\texttt{infrastructure/\allowbreak{}parsing/\allowbreak{}chunker.\allowbreak{}py} & Découpage structure-aware & \texttt{Structure\allowbreak{}Aware\allowbreak{}Chunker} (alias \texttt{Recursive\allowbreak{}Chunker}) \\
+\texttt{infrastructure/\allowbreak{}vectorstore/\allowbreak{}qdrant\_\allowbreak{}store.\allowbreak{}py} & Adapter Qdrant session-aware & \texttt{Qdrant\allowbreak{}Session\allowbreak{}Vector\allowbreak{}Store} \\
+\texttt{infrastructure/\allowbreak{}llm/\allowbreak{}ollama\_\allowbreak{}llm.\allowbreak{}py} & Adapter Ollama & \texttt{Ollama\allowbreak{}LLM} \\
+\texttt{infrastructure/\allowbreak{}security/\allowbreak{}password\_\allowbreak{}hasher.\allowbreak{}py} & Hachage Argon2id & \texttt{Argon2\allowbreak{}Password\allowbreak{}Hasher} \\
+\texttt{infrastructure/\allowbreak{}files/\allowbreak{}disk\_\allowbreak{}file\_\allowbreak{}store.\allowbreak{}py} & Stockage des PDF sur disque & \texttt{Disk\allowbreak{}File\allowbreak{}Store} \\
+\bottomrule
+\end{longtable}
+
+Autres fichiers du backend :
+
+\begin{longtable}{@{}P{0.331\linewidth}P{0.599\linewidth}@{}}
+\caption{Tableau : Organisation générale}\\
+\toprule
+\textbf{Fichier} & \textbf{Rôle} \\
+\midrule
+\endhead
+\texttt{requirements.\allowbreak{}txt} & Dépendances Python \\
+\texttt{pytest.\allowbreak{}ini} & Configuration pytest (\texttt{testpaths = tests}, \texttt{pythonpath = .\allowbreak{}}, marqueur \texttt{ollama}) \\
+\texttt{.\allowbreak{}env} & Variables d'environnement (lues par \texttt{Settings}) \\
+\texttt{scripts/\allowbreak{}run\_\allowbreak{}offline.\allowbreak{}sh} & Lancement d'Uvicorn en mode hors ligne \\
+\texttt{scripts/\allowbreak{}offline\_\allowbreak{}assets.\allowbreak{}py} & Préchargement et vérification des ressources locales \\
+\texttt{scripts/\allowbreak{}migrate\_\allowbreak{}v2\_\allowbreak{}add\_\allowbreak{}users.\allowbreak{}py} & Migration d'une base SQLite sans \texttt{sessions.\allowbreak{}user\_\allowbreak{}id} vers le schéma actuel \\
+\texttt{tests/\allowbreak{}} & Tests d'isolation, d'authentification, d'ingestion, de RAG et du client Ollama \\
+\bottomrule
+\end{longtable}
+
+\section{Architecture logicielle}
+
+Le backend suit une organisation en couches inspirée de la Clean Architecture et de l'approche Ports \& Adapters.
+
+\begin{figure}[H]
+\centering
+\input{figures/be-02-01}
+\caption{Diagramme : Architecture logicielle}
+\end{figure}
+
+\subsection{Règles appliquées}
+
+\begin{itemize}
+\item \textbf{La couche Domain ne dépend d'aucune autre couche.} Elle contient les entités, les énumérations, les erreurs métier et les ports (\texttt{typing.\allowbreak{}Protocol}).
+\item \textbf{La couche Application n'importe que le Domain}, à l'exception de \texttt{ingest\_\allowbreak{}document.\allowbreak{}py} qui importe \texttt{fitz} pour compter les pages d'un PDF avant son ingestion.
+\item \textbf{L'Infrastructure implémente les ports.} Par exemple, \texttt{Sqlite\allowbreak{}User\allowbreak{}Repository} hérite de \texttt{User\allowbreak{}Repository}, et \texttt{Ollama\allowbreak{}LLM} implémente le port \texttt{LLM}. Le remplacement d'un adapter n'impacte pas les cas d'usage.
+\item \textbf{La couche API} dépend des cas d'usage et des fournisseurs définis dans \texttt{container.\allowbreak{}py}. Les routes ne construisent jamais un adapter.
+\end{itemize}
+
+\subsection{Dépendances en pratique}
+
+La règle « le Domain n'importe rien » est respectée. Deux écarts existent et sont à connaître :
+
+\begin{itemize}
+\item \texttt{application/\allowbreak{}ingest\_\allowbreak{}document.\allowbreak{}py} importe directement \texttt{fitz} (PyMuPDF) pour lire le nombre de pages.
+\item \texttt{api/\allowbreak{}deps.\allowbreak{}py} et les routes importent les fournisseurs (\texttt{get\_\allowbreak{}*}) depuis \texttt{app/\allowbreak{}container.\allowbreak{}py}. Ces fournisseurs sont le point de liaison entre l'API et la composition.
+\end{itemize}
+
+\section{Injection de dépendances}
+
+L'injection est réalisée par la classe \texttt{Container} (fichier \texttt{app/\allowbreak{}container.\allowbreak{}py}), instanciée une seule fois grâce à \texttt{@lru\_\allowbreak{}cache} sur \texttt{get\_\allowbreak{}container()}.
+
+\subsection{Rôle du Container}
+
+\texttt{Container.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}} construit l'ensemble du graphe d'objets dans cet ordre :
+
+\begin{enumerate}[start=1]
+\item \textbf{Moteur et dépôts SQLite.} \texttt{build\_\allowbreak{}engine(settings.\allowbreak{}database\_\allowbreak{}url)} crée le moteur, applique les PRAGMA et exécute \texttt{Base.\allowbreak{}metadata.\allowbreak{}create\_\allowbreak{}all}. Les cinq dépôts (\texttt{session\_\allowbreak{}repo}, \texttt{document\_\allowbreak{}repo}, \texttt{message\_\allowbreak{}repo}, \texttt{user\_\allowbreak{}repo}, \texttt{token\_\allowbreak{}repo}) reçoivent la même fabrique de sessions.
+\item \textbf{Adapters techniques.} \texttt{Disk\allowbreak{}File\allowbreak{}Store(raw\_\allowbreak{}dir)}, \texttt{Py\allowbreak{}Mu\allowbreak{}Pdf\allowbreak{}Parser()}, \texttt{Structure\allowbreak{}Aware\allowbreak{}Chunker(chunk\_\allowbreak{}size, chunk\_\allowbreak{}overlap)}, \texttt{Hugging\allowbreak{}Face\allowbreak{}Embedder(embedding\_\allowbreak{}model, embedding\_\allowbreak{}device)}.
+\item \textbf{LLM.} \texttt{Ollama\allowbreak{}LLM(base\_\allowbreak{}url, model, temperature, num\_\allowbreak{}predict, num\_\allowbreak{}ctx, timeout\_\allowbreak{}s, keep\_\allowbreak{}alive)}.
+\item \textbf{Vector store.} \texttt{Qdrant\allowbreak{}Session\allowbreak{}Vector\allowbreak{}Store(url, dim, distance)}.
+\item \textbf{Sécurité.} \texttt{Argon2\allowbreak{}Password\allowbreak{}Hasher()}.
+\item \textbf{Cas d'usage.} \texttt{Auth\allowbreak{}Service}, \texttt{Session\allowbreak{}Service}, \texttt{Ingest\allowbreak{}Document\allowbreak{}Use\allowbreak{}Case}, \texttt{Answer\allowbreak{}Question\allowbreak{}Use\allowbreak{}Case}, chacun reçoit ses ports par constructeur.
+\end{enumerate}
+
+\subsection{Fournisseurs FastAPI}
+
+Les routes n'appellent pas \texttt{get\_\allowbreak{}container()} directement. Elles déclarent une dépendance :
+
+\begin{pycode}
+# app/container.py (extrait)
+def get_auth_service() -> AuthService:
+    return get_container().auth_service
+\end{pycode}
+
+Dans les routes :
+
+\begin{pycode}
+# app/api/routes/ask.py (extrait)
+def ask(payload: AskRequest,
+        session: Session = Depends(get_session_or_404),
+        answer_uc: AnswerQuestionUseCase = Depends(get_answer_use_case)) -> AskResponse:
+\end{pycode}
+
+Les fournisseurs disponibles sont \texttt{get\_\allowbreak{}auth\_\allowbreak{}service}, \texttt{get\_\allowbreak{}session\_\allowbreak{}service}, \texttt{get\_\allowbreak{}ingest\_\allowbreak{}use\_\allowbreak{}case}, \texttt{get\_\allowbreak{}answer\_\allowbreak{}use\_\allowbreak{}case}, \texttt{get\_\allowbreak{}session\_\allowbreak{}repository}, \texttt{get\_\allowbreak{}document\_\allowbreak{}repository} et \texttt{get\_\allowbreak{}message\_\allowbreak{}repository}. Les tests remplacent ces fournisseurs via \texttt{app.\allowbreak{}dependency\_\allowbreak{}overrides} (voir chapitre 9).
+
+\subsection{Connexion entre les couches}
+
+\begin{longtable}{@{}P{0.151\linewidth}P{0.389\linewidth}P{0.389\linewidth}@{}}
+\caption{Tableau : Injection de dépendances}\\
+\toprule
+\textbf{Consommateur} & \textbf{Dépendance injectée} & \textbf{Implémentation réelle} \\
+\midrule
+\endhead
+\texttt{Auth\allowbreak{}Service} & \texttt{User\allowbreak{}Repository}, \texttt{Auth\allowbreak{}Token\allowbreak{}Repository}, \texttt{Password\allowbreak{}Hasher} & \texttt{Sqlite\allowbreak{}User\allowbreak{}Repository}, \texttt{Sqlite\allowbreak{}Auth\allowbreak{}Token\allowbreak{}Repository}, \texttt{Argon2\allowbreak{}Password\allowbreak{}Hasher} \\
+\texttt{Session\allowbreak{}Service} & \texttt{Session\allowbreak{}Repository}, \texttt{Session\allowbreak{}Vector\allowbreak{}Store}, \texttt{File\allowbreak{}Store}, \texttt{Document\allowbreak{}Repository}, \texttt{Message\allowbreak{}Repository} & \texttt{Sqlite\allowbreak{}Session\allowbreak{}Repository}, \texttt{Qdrant\allowbreak{}Session\allowbreak{}Vector\allowbreak{}Store}, \texttt{Disk\allowbreak{}File\allowbreak{}Store}, \texttt{Sqlite\allowbreak{}Document\allowbreak{}Repository}, \texttt{Sqlite\allowbreak{}Message\allowbreak{}Repository} \\
+\texttt{Ingest\allowbreak{}Document\allowbreak{}Use\allowbreak{}Case} & \texttt{File\allowbreak{}Store}, \texttt{Document\allowbreak{}Parser}, \texttt{Chunker}, \texttt{Embedder}, \texttt{Session\allowbreak{}Vector\allowbreak{}Store}, \texttt{Document\allowbreak{}Repository} & \texttt{Disk\allowbreak{}File\allowbreak{}Store}, \texttt{Py\allowbreak{}Mu\allowbreak{}Pdf\allowbreak{}Parser}, \texttt{Structure\allowbreak{}Aware\allowbreak{}Chunker}, \texttt{Hugging\allowbreak{}Face\allowbreak{}Embedder}, \texttt{Qdrant\allowbreak{}Session\allowbreak{}Vector\allowbreak{}Store}, \texttt{Sqlite\allowbreak{}Document\allowbreak{}Repository} \\
+\texttt{Answer\allowbreak{}Question\allowbreak{}Use\allowbreak{}Case} & \texttt{Embedder}, \texttt{Session\allowbreak{}Vector\allowbreak{}Store}, \texttt{LLM}, \texttt{Message\allowbreak{}Repository} & \texttt{Hugging\allowbreak{}Face\allowbreak{}Embedder}, \texttt{Qdrant\allowbreak{}Session\allowbreak{}Vector\allowbreak{}Store}, \texttt{Ollama\allowbreak{}LLM}, \texttt{Sqlite\allowbreak{}Message\allowbreak{}Repository} \\
+\bottomrule
+\end{longtable}
+
+\subsection{Cycle de vie des ressources}
+
+\begin{itemize}
+\item Le \texttt{Container} vit pendant toute la durée du processus. Le moteur SQLite, le client \texttt{httpx} d'Ollama et le client Qdrant sont créés une fois.
+\item Les sessions SQLAlchemy sont \textbf{courtes} : chaque méthode de dépôt ouvre une session, effectue ses opérations, valide, puis ferme. Aucune transaction n'est maintenue pendant le parsing, les embeddings ou les appels Qdrant.
+\item Le modèle bge-m3 est chargé à la construction de \texttt{Hugging\allowbreak{}Face\allowbreak{}Embedder}, c'est-à-dire au démarrage.
+\end{itemize}
+
+\section{Initialisation du backend}
+
+\subsection{Séquence de démarrage}
+
+\begin{figure}[H]
+\centering
+\input{figures/be-02-02}
+\caption{Diagramme : Initialisation du backend}
+\end{figure}
+
+\subsection{Détail des étapes}
+
+\begin{enumerate}[start=1]
+\item \textbf{Import de \texttt{main.\allowbreak{}py}.} \texttt{setup\_\allowbreak{}logging()} configure le logging ; \texttt{get\_\allowbreak{}settings()} lit \texttt{.\allowbreak{}env} et crée les dossiers \texttt{data/\allowbreak{}}, \texttt{data/\allowbreak{}raw/\allowbreak{}}, \texttt{data/\allowbreak{}work/\allowbreak{}} et \texttt{data/\allowbreak{}qdrant/\allowbreak{}} relativement au répertoire courant.
+\item \textbf{Construction de l'application.} \texttt{Fast\allowbreak{}API(title=.\allowbreak{}.\allowbreak{}.\allowbreak{}, version="3.\allowbreak{}0.\allowbreak{}0", lifespan=lifespan)}, puis \texttt{CORSMiddleware} avec les origines \texttt{http:/\allowbreak{}/\allowbreak{}localhost:5173} et \texttt{http:/\allowbreak{}/\allowbreak{}127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:5173}.
+\item \textbf{Montage des routeurs.} \texttt{auth.\allowbreak{}router} est public. Les routeurs \texttt{sessions}, \texttt{documents}, \texttt{ask} et \texttt{messages} reçoivent \texttt{dependencies=[Depends(get\_\allowbreak{}current\_\allowbreak{}user)]}, ce qui impose un jeton valide sur toute route ajoutée ultérieurement dans ces routeurs.
+\item \textbf{Lifespan, phase d'initialisation.}
+\begin{itemize}
+\item \texttt{get\_\allowbreak{}container()} construit le \texttt{Container} (bge-m3, clients Qdrant et Ollama, moteur SQLite).
+\item \texttt{purge\_\allowbreak{}expired\_\allowbreak{}tokens()} supprime les jetons expirés et journalise le nombre de lignes purgées.
+\item \texttt{llm.\allowbreak{}is\_\allowbreak{}ready()} interroge \texttt{GET /\allowbreak{}api/\allowbreak{}tags}. Si le modèle configuré est installé, \texttt{warm\_\allowbreak{}up()} est lancé dans un thread daemon pour charger le modèle en mémoire sans bloquer le démarrage. Sinon, un avertissement est journalisé. \textbf{Une absence d'Ollama ne bloque jamais le démarrage.}
+\end{itemize}
+\item \textbf{Arrêt.} Le bloc \texttt{lifespan} ne contient aucune instruction après \texttt{yield}. Aucune fermeture explicite n'est effectuée : les ressources (moteur SQLite, clients HTTP et Qdrant) sont libérées à la fin du processus.
+\end{enumerate}
+
+\begin{quote}
+\textbf{Comportement de Qdrant au démarrage.} Qdrant n'est pas vérifié au démarrage. Si Qdrant est indisponible, les erreurs apparaissent lors de la première opération concernée (création de session, ingestion, question, suppression).
+\end{quote}
+
+\subsection{Endpoint de supervision}
+
+\texttt{GET /\allowbreak{}health} (public) retourne l'état du service :
+
+\begin{jsoncode}
+{
+  "status": "ok",
+  "model": "llama3.2:3b",
+  "llm_provider": "ollama",
+  "llm_ready": true
+}
+\end{jsoncode}
+
+\texttt{llm\_\allowbreak{}ready} vaut \texttt{true} lorsque Ollama répond et que le modèle est installé.
+
+\section{Diagramme des couches et des modules}
+
+\begin{figure}[H]
+\centering
+\input{figures/be-02-03}
+\caption{Diagramme : Diagramme des couches et des modules}
+\end{figure}
+

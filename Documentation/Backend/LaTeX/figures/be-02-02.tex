@@ -1,0 +1,41 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.995}{%
+\begin{tikzpicture}[
+  ph/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  ll/.style={dashed, draw=black!40},
+  ma/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  mr/.style={->, >=stealth, dashed, draw=black!70, line width=0.5pt},
+  ml/.style={font=\scriptsize, align=center, inner sep=1pt},
+  bl/.style={font=\tiny\itshape, text=primary, anchor=west}]
+\node[ph, text width=2.25cm] (hnU) at (1.70,-0.43) {Uvicorn};
+\draw[ll] (1.70,-0.76) -- (1.70,-7.57);
+\node[ph, text width=2.25cm] (hnM) at (4.25,-0.43) {app/\allowbreak{}main.py};
+\draw[ll] (4.25,-0.76) -- (4.25,-7.57);
+\node[ph, text width=2.25cm] (hnL) at (6.80,-0.43) {lifespan};
+\draw[ll] (6.80,-0.76) -- (6.80,-7.57);
+\node[ph, text width=2.25cm] (hnC) at (9.35,-0.43) {Container};
+\draw[ll] (9.35,-0.76) -- (9.35,-7.57);
+\node[ph, text width=2.25cm] (hnS) at (11.90,-0.43) {SQLite};
+\draw[ll] (11.90,-0.76) -- (11.90,-7.57);
+\node[ph, text width=2.25cm] (hnO) at (14.45,-0.43) {Ollama\-LLM};
+\draw[ll] (14.45,-0.76) -- (14.45,-7.57);
+\node[ml, anchor=south, text width=2.30cm] at (2.98,-1.22) {import \\ app.main};
+\draw[ma] (1.70,-1.26) -- (4.25,-1.26);
+\node[ml, anchor=south, text width=4.85cm] at (4.25,-1.94) {démarrage du lifespan};
+\draw[ma] (1.70,-1.98) -- (6.80,-1.98);
+\node[ml, anchor=south, text width=2.30cm] at (8.07,-2.46) {get\_container() \\ puis \\ Container()};
+\draw[ma] (6.80,-2.50) -- (9.35,-2.50);
+\node[ml, anchor=south, text width=2.30cm] at (10.62,-3.38) {build\_engine() \\ : PRAGMA, \\ create\_all};
+\draw[ma] (9.35,-3.42) -- (11.90,-3.42);
+\node[ml, anchor=south, text width=2.30cm] at (8.07,-4.30) {auth\_service.purge\_expired\_tokens()};
+\draw[ma] (6.80,-4.34) -- (9.35,-4.34);
+\node[ml, anchor=south, text width=7.40cm] at (10.62,-4.82) {is\_ready() : GET /\allowbreak{}api/\allowbreak{}tags};
+\draw[ma] (6.80,-4.86) -- (14.45,-4.86);
+\node[bl] at (0.05,-5.38) {alt : modèle présent};
+\node[ml, anchor=south, text width=7.40cm] at (10.62,-5.84) {warm\_up() dans un thread daemon (POST \\ /\allowbreak{}api/\allowbreak{}generate)};
+\draw[ma] (6.80,-5.88) -- (14.45,-5.88);
+\node[bl] at (0.05,-6.60) {else : Ollama absent ou modèle manquant};
+\node[ml, anchor=south, text width=4.85cm] at (4.25,-7.21) {application prête (yield)};
+\draw[mr] (6.80,-7.25) -- (1.70,-7.25);
+\end{tikzpicture}
+}

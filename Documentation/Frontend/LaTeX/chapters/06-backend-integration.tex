@@ -1,0 +1,222 @@
+% Généré par md2latex.py à partir de 06-Backend-Integration.md. Ne pas modifier à la main.
+\chapter{Intégration avec le backend}
+
+\section{Configuration du client HTTP}
+
+Le client est défini dans \texttt{src/\allowbreak{}services/\allowbreak{}api.\allowbreak{}js} :
+
+\begin{textcode}
+const baseURL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+export const api = axios.create({ baseURL, timeout: 120000 });
+\end{textcode}
+
+\begin{longtable}{@{}P{0.187\linewidth}P{0.358\linewidth}P{0.384\linewidth}@{}}
+\caption{Tableau : Configuration du client HTTP}\\
+\toprule
+\textbf{Paramètre} & \textbf{Valeur} & \textbf{Remarque} \\
+\midrule
+\endhead
+\texttt{base\allowbreak{}URL} & \texttt{VITE\_\allowbreak{}API\_\allowbreak{}URL} ou \texttt{http:/\allowbreak{}/\allowbreak{}localhost:8000} & Lue au moment de la compilation par Vite \\
+\texttt{timeout} (par défaut) & 120 000 ms & Appliqué à toutes les requêtes sauf \texttt{ask} \\
+\texttt{timeout} (\texttt{ask}) & 300 000 ms & La génération locale sur CPU est longue \\
+\bottomrule
+\end{longtable}
+
+\subsection{Intercepteur de requête}
+
+Le jeton est relu depuis \texttt{token\allowbreak{}Store} à chaque requête. Si un jeton existe, l'en-tête \texttt{Authorization: Bearer <jeton>} est ajouté. Le module ne conserve jamais le jeton en cache.
+
+\subsection{Intercepteur de réponse}
+
+Une réponse HTTP 401 déclenche le gestionnaire \texttt{on\allowbreak{}Unauthorized}, sauf si :
+
+\begin{itemize}
+\item la requête concerne \texttt{/\allowbreak{}auth/\allowbreak{}login} ou \texttt{/\allowbreak{}auth/\allowbreak{}register} ;
+\item le jeton envoyé ne correspond plus au jeton courant.
+\end{itemize}
+
+L'erreur est ensuite propagée à l'appelant.
+
+\section{Endpoints utilisés}
+
+\begin{longtable}{@{}P{0.094\linewidth}P{0.246\linewidth}P{0.164\linewidth}P{0.251\linewidth}P{0.175\linewidth}@{}}
+\caption{Tableau : Endpoints utilisés}\\
+\toprule
+\textbf{Fonction (\texttt{api.\allowbreak{}js})} & \textbf{Méthode et route} & \textbf{Appelée par} & \textbf{Corps envoyé} & \textbf{Réponse utilisée} \\
+\midrule
+\endhead
+\texttt{register} & \texttt{POST /\allowbreak{}auth/\allowbreak{}register} & \texttt{Auth\allowbreak{}Provider.\allowbreak{}register} & \texttt{\{ username, password \}} & \texttt{User\allowbreak{}Response} \\
+\texttt{login} & \texttt{POST /\allowbreak{}auth/\allowbreak{}login} & \texttt{Auth\allowbreak{}Provider.\allowbreak{}login} & \texttt{\{ username, password \}} & \texttt{access\_\allowbreak{}token}, \texttt{expires\_\allowbreak{}at}, \texttt{user} \\
+\texttt{logout} & \texttt{POST /\allowbreak{}auth/\allowbreak{}logout} & \texttt{Auth\allowbreak{}Provider.\allowbreak{}logout} & Aucun & Ignorée (erreurs avalées) \\
+\texttt{get\allowbreak{}Me} & \texttt{GET /\allowbreak{}auth/\allowbreak{}me} & \texttt{Auth\allowbreak{}Provider} au rechargement & Aucun & \texttt{User\allowbreak{}Response} \\
+\texttt{create\allowbreak{}Session} & \texttt{POST /\allowbreak{}sessions} & \texttt{use\allowbreak{}Sessions.\allowbreak{}create} & \texttt{\{ reference, mode \}} & \texttt{Session\allowbreak{}Response} \\
+\texttt{list\allowbreak{}Sessions} & \texttt{GET /\allowbreak{}sessions} & \texttt{use\allowbreak{}Sessions.\allowbreak{}refresh} & Aucun & Liste de \texttt{Session\allowbreak{}Response} \\
+\texttt{get\allowbreak{}Session} & \texttt{GET /\allowbreak{}sessions/\allowbreak{}\{id\}} & Aucun composant & Aucun & Non utilisée \\
+\texttt{delete\allowbreak{}Session} & \texttt{DELETE /\allowbreak{}sessions/\allowbreak{}\{id\}} & \texttt{use\allowbreak{}Sessions.\allowbreak{}remove} & Aucun & 204 \\
+\texttt{list\allowbreak{}Documents} & \texttt{GET /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}documents} & \texttt{use\allowbreak{}Documents.\allowbreak{}refresh} & Aucun & Liste de \texttt{Document\allowbreak{}Summary} \\
+\texttt{upload\allowbreak{}Document} & \texttt{POST /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}documents} & \texttt{Upload\allowbreak{}Engine} & \texttt{multipart/\allowbreak{}form-data} : \texttt{file}, \texttt{phase?}, \texttt{category?} & \texttt{Document\allowbreak{}Upload\allowbreak{}Response} \\
+\texttt{delete\allowbreak{}Document} & \texttt{DELETE /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}documents/\allowbreak{}\{document\allowbreak{}Id\}} & \texttt{use\allowbreak{}Documents.\allowbreak{}remove} & Aucun & 204 \\
+\texttt{ask\allowbreak{}Question} & \texttt{POST /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}ask} & \texttt{use\allowbreak{}Chat.\allowbreak{}ask} & \texttt{\{ question, phase?, category? \}} & \texttt{Ask\allowbreak{}Response} \\
+\texttt{get\allowbreak{}Messages} & \texttt{GET /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}messages} & \texttt{use\allowbreak{}Chat} au chargement & Aucun & Liste de \texttt{Message\allowbreak{}Response} \\
+\texttt{health\allowbreak{}Check} & \texttt{GET /\allowbreak{}health} & Aucun composant & Aucun & Non utilisée \\
+\bottomrule
+\end{longtable}
+
+Les champs \texttt{phase} et \texttt{category} sont envoyés uniquement en mode \texttt{GUIDED} et seulement s'ils sont renseignés.
+
+\section{Normalisation des réponses}
+
+\begin{longtable}{@{}P{0.370\linewidth}P{0.560\linewidth}@{}}
+\caption{Tableau : Normalisation des réponses}\\
+\toprule
+\textbf{Champ backend} & \textbf{Propriété frontend} \\
+\midrule
+\endhead
+\texttt{session\_\allowbreak{}id} & \texttt{id} \\
+\texttt{created\_\allowbreak{}at}, \texttt{updated\_\allowbreak{}at} & \texttt{created\allowbreak{}At}, \texttt{updated\allowbreak{}At} \\
+\texttt{nom\_\allowbreak{}fichier} & \texttt{filename} (documents) ou \texttt{fichier} (passages) \\
+\texttt{nb\_\allowbreak{}pages} & \texttt{nb\allowbreak{}Pages} \\
+\texttt{est\_\allowbreak{}repondu} & \texttt{est\allowbreak{}Repondu} \\
+\texttt{score\_\allowbreak{}confiance} & \texttt{score\allowbreak{}Confiance} \\
+\texttt{element\_\allowbreak{}type} & \texttt{element\allowbreak{}Type} \\
+\texttt{document\_\allowbreak{}id} (upload) & \texttt{document\allowbreak{}Id} \\
+\texttt{access\_\allowbreak{}token}, \texttt{expires\_\allowbreak{}at} & \texttt{token}, \texttt{expires\allowbreak{}At} \\
+\bottomrule
+\end{longtable}
+
+\section{Gestion des erreurs}
+
+Toute erreur axios passe par la fonction \texttt{to\allowbreak{}Message()}, qui choisit le message à afficher dans cet ordre :
+
+\begin{enumerate}[start=1]
+\item Requête annulée (\texttt{Abort\allowbreak{}Controller}) : « Upload annulé. »
+\item Champ \texttt{detail} renvoyé par le backend, s'il est une chaîne non vide : ce texte est affiché tel quel.
+\item Délai dépassé (\texttt{ECONNABORTED}) : « Délai dépassé — la réponse a mis trop de temps. Réessayez. »
+\item Erreur réseau (\texttt{Network Error}) : « Backend injoignable (serveur arrêté ou CORS non activé ?). »
+\item Repli par code HTTP :
+\end{enumerate}
+
+\begin{longtable}{@{}P{0.130\linewidth}P{0.800\linewidth}@{}}
+\caption{Tableau : Gestion des erreurs}\\
+\toprule
+\textbf{Code} & \textbf{Message affiché} \\
+\midrule
+\endhead
+400 & Requête invalide. \\
+401 & Connexion expirée — reconnectez-vous. \\
+403 & Action non autorisée. \\
+404 & Ressource introuvable (session ou document supprimé ?). \\
+409 & Conflit : cette ressource existe déjà. \\
+413 & Fichier trop volumineux pour le serveur. \\
+415 & Type de fichier non supporté (PDF attendu). \\
+422 & Données invalides (vérifiez le fichier ou les champs). \\
+429 & Trop de tentatives — réessayez dans quelques minutes. \\
+500 & Erreur interne du serveur. Réessayez plus tard. \\
+503 & Le modèle local (Ollama) est indisponible. Vérifiez qu'il est lancé. \\
+autre & Une erreur inattendue est survenue. \\
+\bottomrule
+\end{longtable}
+
+\texttt{call()} relance ensuite une \texttt{Error} portant ce message. Les composants n'ont donc à afficher que \texttt{error.\allowbreak{}message}.
+
+\section{États de chargement}
+
+\begin{longtable}{@{}P{0.365\linewidth}P{0.565\linewidth}@{}}
+\caption{Tableau : États de chargement}\\
+\toprule
+\textbf{Opération} & \textbf{Indicateur affiché} \\
+\midrule
+\endhead
+Vérification du jeton au rechargement & \texttt{Full\allowbreak{}Screen\allowbreak{}Spinner} \\
+Liste des sessions & Squelettes dans la barre latérale \\
+Historique de la session & Squelettes dans \texttt{Chat\allowbreak{}Area} \\
+Question en cours & \texttt{Loading\allowbreak{}Animation} ; saisie et envoi désactivés \\
+Liste des documents & Squelettes dans le tiroir \\
+Téléversement & Pourcentage réel dans la file (\texttt{on\allowbreak{}Upload\allowbreak{}Progress}) \\
+Connexion ou création de compte & Spinner sur le bouton, champs de mot de passe vidés en cas d'erreur \\
+Création de session & Spinner dans la modale \\
+\bottomrule
+\end{longtable}
+
+\section{Téléversement}
+
+\subsection{Envoi}
+
+\texttt{upload\allowbreak{}Document(session\allowbreak{}Id, file, meta, \{ on\allowbreak{}Progress, signal \})} construit un \texttt{Form\allowbreak{}Data} avec le champ \texttt{file} et, si renseignés, \texttt{phase} et \texttt{category}. Le \texttt{signal} de l'\texttt{Abort\allowbreak{}Controller} permet l'annulation. \texttt{on\allowbreak{}Upload\allowbreak{}Progress} transmet le pourcentage réel au moteur.
+
+\subsection{Séquence}
+
+\begin{figure}[H]
+\centering
+\input{figures/fe-06-01}
+\caption{Diagramme : Téléversement}
+\end{figure}
+
+Le backend traite le document de façon synchrone : la réponse \texttt{201} n'arrive qu'après l'indexation. Le libellé « Indexé » est donc affiché une fois la réponse reçue.
+
+\subsection{Annulation et relance}
+
+\begin{longtable}{@{}P{0.318\linewidth}P{0.612\linewidth}@{}}
+\caption{Tableau : Téléversement}\\
+\toprule
+\textbf{Action} & \textbf{Effet} \\
+\midrule
+\endhead
+Annuler un envoi en cours & \texttt{Abort\allowbreak{}Controller.\allowbreak{}abort()}, statut \texttt{cancelled} \\
+Annuler un fichier en attente & Retrait de la file, statut \texttt{cancelled} \\
+Réessayer & Remise en file uniquement pour les statuts \texttt{error} et \texttt{cancelled} \\
+Supprimer une session & \texttt{cancel\allowbreak{}Session} annule et purge tous ses téléversements \\
+Déconnexion & \texttt{cancel\allowbreak{}All} annule et purge tous les téléversements \\
+\bottomrule
+\end{longtable}
+
+\section{Questions et réponses}
+
+\subsection{Séquence}
+
+\begin{figure}[H]
+\centering
+\input{figures/fe-06-02}
+\caption{Diagramme : Questions et réponses}
+\end{figure}
+
+\subsection{Format de la réponse}
+
+\begin{longtable}{@{}P{0.190\linewidth}P{0.108\linewidth}P{0.632\linewidth}@{}}
+\caption{Tableau : Questions et réponses}\\
+\toprule
+\textbf{Champ} & \textbf{Type} & \textbf{Usage frontend} \\
+\midrule
+\endhead
+\texttt{reponse} & Chaîne & Contenu Markdown du message \\
+\texttt{est\_\allowbreak{}repondu} & Booléen & \texttt{false} : affichage du message de refus \\
+\texttt{score\_\allowbreak{}confiance} & Nombre & Transmis dans le message, non affiché \\
+\texttt{passages[]} & Liste & Pastilles \texttt{fichier · p.\allowbreak{}page}, info-bulle avec type et score \\
+\bottomrule
+\end{longtable}
+
+\section{Authentification}
+
+\begin{longtable}{@{}P{0.120\linewidth}P{0.307\linewidth}P{0.503\linewidth}@{}}
+\caption{Tableau : Authentification}\\
+\toprule
+\textbf{Étape} & \textbf{Requête} & \textbf{Stockage côté client} \\
+\midrule
+\endhead
+Connexion & \texttt{POST /\allowbreak{}auth/\allowbreak{}login} & Jeton, date d'expiration et utilisateur dans \texttt{session\allowbreak{}Storage} \\
+Rechargement & \texttt{GET /\allowbreak{}auth/\allowbreak{}me} avec le jeton stocké & Mise à jour de l'utilisateur \\
+Déconnexion & \texttt{POST /\allowbreak{}auth/\allowbreak{}logout} (erreurs ignorées) & Suppression de \texttt{rag.\allowbreak{}auth}, quelle que soit la réponse \\
+\bottomrule
+\end{longtable}
+
+La déconnexion locale a toujours lieu, même si le backend est injoignable. Le jeton expiré n'est donc jamais conservé.
+
+\section{Points de vigilance pour l'intégration}
+
+\begin{itemize}
+\item Le backend doit être démarré et accepter l'origine du frontend, sinon le navigateur bloque les requêtes et le message « Backend injoignable » apparaît.
+\item Le frontend n'envoie jamais de \texttt{user\_\allowbreak{}id} : l'identité est déduite du jeton côté backend.
+\item Les messages rechargés depuis l'historique ne contiennent pas les passages. Les sources ne sont donc visibles que pour les réponses reçues pendant la session courante.
+\item \texttt{get\allowbreak{}Session} et \texttt{health\allowbreak{}Check} sont exportées par \texttt{api.\allowbreak{}js} mais ne sont appelées par aucun composant.
+\end{itemize}
+

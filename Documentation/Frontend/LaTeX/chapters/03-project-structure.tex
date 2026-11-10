@@ -1,0 +1,116 @@
+% Généré par md2latex.py à partir de 03-Project-Structure.md. Ne pas modifier à la main.
+\chapter{Structure du projet frontend}
+
+\section{Arborescence}
+
+\begin{textcode}
+Frontend/
+|-- index.html                  Page HTML unique, point de montage #root
+|-- package.json                Dépendances et scripts npm
+|-- package-lock.json           Versions figées des dépendances
+|-- vite.config.js              Configuration Vite (port 5173, proxy /api optionnel)
+|-- tailwind.config.js          Configuration Tailwind (contenu analysé, plugin typography)
+|-- postcss.config.js           Chaîne PostCSS (Tailwind, Autoprefixer)
+|-- .env                        Variable VITE_API_URL
+`-- src/
+    |-- main.jsx                Point d'entrée React
+    |-- App.jsx                 Garde d'authentification et racine de l'espace utilisateur
+    |-- index.css               Directives Tailwind et règles de base
+    |-- auth/
+    |   |-- AuthProvider.jsx    Contexte d'authentification (status, user, login, register, logout)
+    |   `-- tokenStore.js       Lecture et écriture du jeton dans sessionStorage
+    |-- components/
+    |   |-- auth/               LoginPage.jsx, UserMenu.jsx
+    |   |-- chat/               AnswerCard, ChatArea, CitationChip, LoadingAnimation,
+    |   |                       MarkdownRenderer, MessageInput, QuestionCard, SuggestedQuestions
+    |   |-- documents/          DocumentItem, DocumentsDrawer, UploadDropzone
+    |   |-- layout/             Header.jsx
+    |   |-- session/            ChatWorkspace.jsx
+    |   |-- sidebar/            NewSessionModal, SearchBar, SessionList, Sidebar
+    |   |-- ui/                 Modal, Skeleton, Spinner
+    |   `-- ThemeToggle.jsx
+    |-- constants/
+    |   `-- guided.js           Phases, catégories, questions suggérées
+    |-- context/
+    |   `-- ThemeContext.jsx    Préférence de thème et thème résolu
+    |-- hooks/
+    |   |-- useChat.js          Historique et envoi des questions d'une session
+    |   |-- useDocuments.js     Liste et suppression des documents d'une session
+    |   `-- useSessions.js      Liste, création, sélection et suppression des sessions
+    |-- services/
+    |   `-- api.js              Client axios, appels REST, normalisation, erreurs
+    |-- upload/
+    |   |-- UploadProvider.jsx  Contexte du moteur d'upload et sélecteur par session
+    |   |-- uploadEngine.js     Classe UploadEngine (file, concurrence, annulation)
+    |   `-- uploadEngine.test.mjs  Tests exécutables avec node
+    `-- utils/
+        `-- cn.js               Fusion conditionnelle des classes CSS
+\end{textcode}
+
+\section{Responsabilités des fichiers importants}
+
+\begin{longtable}{@{}P{0.318\linewidth}P{0.612\linewidth}@{}}
+\caption{Tableau : Responsabilités des fichiers importants}\\
+\toprule
+\textbf{Fichier} & \textbf{Responsabilité} \\
+\midrule
+\endhead
+\texttt{src/\allowbreak{}main.\allowbreak{}jsx} & Monte \texttt{<App /\allowbreak{}>} sous \texttt{React.\allowbreak{}Strict\allowbreak{}Mode}, \texttt{Theme\allowbreak{}Provider} puis \texttt{Auth\allowbreak{}Provider}. \\
+\texttt{src/\allowbreak{}App.\allowbreak{}jsx} & Affiche le spinner, l'écran de connexion ou l'espace utilisateur. Contient \texttt{Authenticated\allowbreak{}App}, \texttt{Empty\allowbreak{}State} et \texttt{Full\allowbreak{}Screen\allowbreak{}Spinner}. \\
+\texttt{src/\allowbreak{}services/\allowbreak{}api.\allowbreak{}js} & Seul module qui appelle \texttt{axios}. Expose une fonction par opération REST et traduit les erreurs en messages français. \\
+\texttt{src/\allowbreak{}auth/\allowbreak{}token\allowbreak{}Store.\allowbreak{}js} & Seul module qui lit ou écrit le jeton. Le jeton est stocké dans \texttt{session\allowbreak{}Storage} sous la clé \texttt{rag.\allowbreak{}auth}. \\
+\texttt{src/\allowbreak{}auth/\allowbreak{}Auth\allowbreak{}Provider.\allowbreak{}jsx} & Gère l'état d'authentification, la revalidation au rechargement, l'expiration et la déconnexion. \\
+\texttt{src/\allowbreak{}upload/\allowbreak{}upload\allowbreak{}Engine.\allowbreak{}js} & Gère la file d'attente, la validation locale, la concurrence et l'annulation des téléversements. \\
+\texttt{src/\allowbreak{}upload/\allowbreak{}Upload\allowbreak{}Provider.\allowbreak{}jsx} & Crée une instance unique de \texttt{Upload\allowbreak{}Engine} par utilisateur et fournit le sélecteur \texttt{use\allowbreak{}Session\allowbreak{}Uploads}. \\
+\texttt{src/\allowbreak{}hooks/\allowbreak{}use\allowbreak{}Sessions.\allowbreak{}js} & Charge les sessions, crée et supprime une session, mémorise la session active. \\
+\texttt{src/\allowbreak{}hooks/\allowbreak{}use\allowbreak{}Documents.\allowbreak{}js} & Charge les documents d'une session et ajoute ou supprime un document. \\
+\texttt{src/\allowbreak{}hooks/\allowbreak{}use\allowbreak{}Chat.\allowbreak{}js} & Charge l'historique et envoie les questions. \\
+\texttt{src/\allowbreak{}constants/\allowbreak{}guided.\allowbreak{}js} & Liste des phases (\texttt{PHASES}), catégories fréquentes (\texttt{COMMON\_\allowbreak{}CATEGORIES}) et questions suggérées. \\
+\bottomrule
+\end{longtable}
+
+\section{Points d'entrée}
+
+\begin{longtable}{@{}P{0.245\linewidth}P{0.685\linewidth}@{}}
+\caption{Tableau : Points d'entrée}\\
+\toprule
+\textbf{Point d'entrée} & \textbf{Rôle} \\
+\midrule
+\endhead
+\texttt{index.\allowbreak{}html} & Charge \texttt{src/\allowbreak{}main.\allowbreak{}jsx} et définit la langue \texttt{fr}. \\
+\texttt{src/\allowbreak{}main.\allowbreak{}jsx} & Crée la racine React sur l'élément \texttt{\#root}. \\
+\texttt{src/\allowbreak{}App.\allowbreak{}jsx} & Racine fonctionnelle de l'application. \\
+\bottomrule
+\end{longtable}
+
+\section{Fichiers de configuration}
+
+\begin{longtable}{@{}P{0.235\linewidth}P{0.695\linewidth}@{}}
+\caption{Tableau : Fichiers de configuration}\\
+\toprule
+\textbf{Fichier} & \textbf{Contenu utile} \\
+\midrule
+\endhead
+\texttt{.\allowbreak{}env} & \texttt{VITE\_\allowbreak{}API\_\allowbreak{}URL=http:/\allowbreak{}/\allowbreak{}localhost:8000}. Les variables préfixées \texttt{VITE\_\allowbreak{}} sont exposées au code par Vite. \\
+\texttt{vite.\allowbreak{}config.\allowbreak{}js} & Port \texttt{5173}, plugin React, proxy \texttt{/\allowbreak{}api} vers \texttt{http:/\allowbreak{}/\allowbreak{}localhost:8000} avec réécriture du préfixe. \\
+\texttt{tailwind.\allowbreak{}config.\allowbreak{}js} & Analyse \texttt{.\allowbreak{}/\allowbreak{}index.\allowbreak{}html} et \texttt{.\allowbreak{}/\allowbreak{}src/\allowbreak{}**/\allowbreak{}*.\allowbreak{}\{js,jsx\}}, ajoute le plugin \texttt{@tailwindcss/\allowbreak{}typography}. \\
+\texttt{postcss.\allowbreak{}config.\allowbreak{}js} & Chaîne de traitement CSS de Tailwind et d'Autoprefixer. \\
+\bottomrule
+\end{longtable}
+
+\begin{quote}
+\textbf{Remarque sur le proxy.} Le proxy \texttt{/\allowbreak{}api} est configuré dans \texttt{vite.\allowbreak{}config.\allowbreak{}js}, mais \texttt{services/\allowbreak{}api.\allowbreak{}js} construit ses URL à partir de \texttt{VITE\_\allowbreak{}API\_\allowbreak{}URL} et non de \texttt{/\allowbreak{}api}. Le proxy n'est donc pas utilisé par le code actuel. Les requêtes partent directement vers le backend, qui autorise l'origine \texttt{http:/\allowbreak{}/\allowbreak{}localhost:5173}.
+\end{quote}
+
+\section{Fichiers non exécutés par l'application}
+
+\begin{longtable}{@{}P{0.337\linewidth}P{0.593\linewidth}@{}}
+\caption{Tableau : Fichiers non exécutés par l'application}\\
+\toprule
+\textbf{Fichier} & \textbf{Usage} \\
+\midrule
+\endhead
+\texttt{src/\allowbreak{}upload/\allowbreak{}upload\allowbreak{}Engine.\allowbreak{}test.\allowbreak{}mjs} & Tests unitaires du moteur d'upload, lancés avec \texttt{node src/\allowbreak{}upload/\allowbreak{}upload\allowbreak{}Engine.\allowbreak{}test.\allowbreak{}mjs}. \\
+\bottomrule
+\end{longtable}
+

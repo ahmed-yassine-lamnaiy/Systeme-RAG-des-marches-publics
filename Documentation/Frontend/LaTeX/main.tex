@@ -1,0 +1,46 @@
+% Document principal de la documentation du frontend.
+% Compilation : voir Documentation/Backend/README.md (même moteur : pdflatex + bibtex).
+\documentclass[11pt,a4paper,openright]{report}
+\input{preamble}
+
+\begin{document}
+
+\begin{titlepage}
+  \thispagestyle{empty}
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[primary] (current page.north west) rectangle ([yshift=-9.5cm]current page.north east);
+  \end{tikzpicture}
+  \vspace*{2.6cm}
+  {\color{white}\fontsize{30}{36}\selectfont\bfseries Frontend\\[4pt] Marchés Publics\par}
+  \vspace{0.8cm}
+  {\color{white}\Large Documentation technique du frontend\par}
+  \vspace{4.6cm}
+  {\Large\bfseries Interface web de l'assistant RAG d'analyse des marchés publics au Maroc\par}
+  \vspace{0.6cm}
+  {\large React 18, Vite 8, Tailwind CSS, axios\par}
+  \vfill
+  {\normalsize Documentation destinée aux développeurs : architecture, structure du projet, composants, état, intégration avec le backend, installation.\par}
+  \vspace{0.6cm}
+  {\small Version du frontend : 3.0.0\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+\clearpage
+
+\pagenumbering{arabic}
+
+\input{chapters/01-introduction}
+\input{chapters/02-architecture}
+\input{chapters/03-project-structure}
+\input{chapters/04-pages-and-components}
+\input{chapters/05-state-and-data-management}
+\input{chapters/06-backend-integration}
+\input{chapters/07-installation}
+\input{glossary}
+
+\end{document}

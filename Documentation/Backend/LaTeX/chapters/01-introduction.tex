@@ -1,0 +1,168 @@
+% Généré par md2latex.py à partir de 01-Introduction.md. Ne pas modifier à la main.
+\chapter{Présentation générale du backend}
+
+\section{Présentation du système}
+
+Le backend implémente l'API d'un système RAG (Retrieval-Augmented Generation) dédié à l'analyse des marchés publics au Maroc. Un utilisateur authentifié crée des \textbf{sessions} (une session représente un marché public), y téléverse les documents PDF du marché (cahier des charges, règlement de consultation, pièces administratives, etc.), puis pose des questions en langage naturel.
+
+Chaque réponse est construite uniquement à partir des passages retrouvés dans les documents de la session. Elle cite sa source au format \texttt{[fichier, p.\allowbreak{}X]}. Lorsque le contexte ne contient pas l'information demandée, le système répond exactement :
+
+\begin{quote}
+Je ne sais pas d'après les documents fournis.
+\end{quote}
+
+Le backend ne génère jamais de réponse sans passage pertinent : si aucun passage n'atteint le seuil de similarité, le LLM n'est pas appelé.
+
+\section{Objectif fonctionnel}
+
+Le backend permet de :
+
+\begin{itemize}
+\item créer et gérer des comptes utilisateurs, avec authentification par jeton ;
+\item isoler strictement les données de chaque utilisateur et de chaque session ;
+\item ingérer des documents PDF natifs ou scannés, avec extraction du texte, des tableaux et OCR si nécessaire ;
+\item interroger le contenu d'une session et obtenir une réponse sourcée ;
+\item consulter l'historique des questions et réponses de chaque session.
+\end{itemize}
+
+\section{Rôle du backend dans l'application}
+
+Le backend est le seul point d'accès aux données. Le frontend (React + Vite, dossier \texttt{Frontend/\allowbreak{}}) n'accède ni à la base SQLite, ni à Qdrant, ni à Ollama : il consomme exclusivement l'API REST.
+
+\begin{figure}[H]
+\centering
+\input{figures/be-01-01}
+\caption{Diagramme : Rôle du backend dans l'application}
+\end{figure}
+
+Le frontend indique l'URL de base du backend par la variable \texttt{VITE\_\allowbreak{}API\_\allowbreak{}URL} (valeur par défaut \texttt{http:/\allowbreak{}/\allowbreak{}localhost:8000}). Le backend n'autorise les requêtes navigateur que depuis \texttt{http:/\allowbreak{}/\allowbreak{}localhost:5173} et \texttt{http:/\allowbreak{}/\allowbreak{}127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:5173} (CORS, voir main.py).
+
+\section{Stack technologique}
+
+\begin{longtable}{@{}P{0.255\linewidth}P{0.249\linewidth}P{0.426\linewidth}@{}}
+\caption{Tableau : Stack technologique}\\
+\toprule
+\textbf{Technologie} & \textbf{Contrainte / version} & \textbf{Rôle dans le backend} \\
+\midrule
+\endhead
+Python & 3.10 ou supérieur & Langage principal. Le code utilise la syntaxe \texttt{X | None} évaluée à l'exécution, donc 3.10 minimum. \\
+FastAPI & \texttt{>=0.\allowbreak{}111} & Définition des routes, injection de dépendances (\texttt{Depends}), gestion du cycle de vie (\texttt{lifespan}). \\
+Uvicorn & \texttt{uvicorn[standard]>=0.\allowbreak{}30} & Serveur ASGI qui exécute l'application. \\
+Pydantic / pydantic-settings & \texttt{>=2.\allowbreak{}7} / \texttt{>=2.\allowbreak{}3} & Schémas de requêtes et réponses (\texttt{api/\allowbreak{}schemas.\allowbreak{}py}) et lecture de la configuration depuis \texttt{.\allowbreak{}env} (\texttt{config.\allowbreak{}py}). \\
+SQLAlchemy & \texttt{>=2.\allowbreak{}0} & ORM et accès à SQLite (modèles dans \texttt{infrastructure/\allowbreak{}db/\allowbreak{}models.\allowbreak{}py}). \\
+SQLite & Bibliothèque standard & Base relationnelle \texttt{data/\allowbreak{}meta.\allowbreak{}db} : utilisateurs, jetons, sessions, documents, chunks, messages. \\
+Qdrant (\texttt{qdrant-client}) & \texttt{>=1.\allowbreak{}10} & Base vectorielle. Une collection par session, interrogée avec \texttt{query\_\allowbreak{}points}. \\
+BAAI/bge-m3 & Modèle local, 1024 dimensions & Génération des embeddings denses des chunks et des questions. \\
+llama-index-core & \texttt{>=0.\allowbreak{}11} & Fournit \texttt{Sentence\allowbreak{}Splitter} pour le découpage des paragraphes. \\
+llama-index-embeddings-huggingface & \texttt{>=0.\allowbreak{}3} & Enveloppe le modèle bge-m3 (\texttt{Hugging\allowbreak{}Face\allowbreak{}Embedding}). \\
+Ollama & Service local & Exécute le LLM via son API REST. \\
+llama3.2:3b & Modèle Ollama & Modèle de génération, configuré par \texttt{OLLAMA\_\allowbreak{}MODEL}. \\
+PyMuPDF (\texttt{fitz}) & \texttt{>=1.\allowbreak{}24} & Lecture des PDF : texte avec coordonnées, tableaux natifs, images, nombre de pages. \\
+Tesseract / pytesseract & \texttt{>=0.\allowbreak{}3.\allowbreak{}10} (binaire Tesseract requis) & OCR des pages scannées et des zones image. \\
+Pillow, NumPy & \texttt{>=10.\allowbreak{}3} ; NumPy transitif & Prétraitement des images avant OCR (binarisation, redressement, détection de traits). \\
+httpx & \texttt{>=0.\allowbreak{}27} & Client HTTP vers l'API Ollama. \\
+tenacity & \texttt{>=8.\allowbreak{}3} & Nouvelle tentative sur erreur de connexion vers Ollama. \\
+argon2-cffi & \texttt{>=23.\allowbreak{}1} & Hachage Argon2id des mots de passe. \\
+hashlib (bibliothèque standard) & — & SHA-256 des jetons d'accès et empreinte SHA-256 des fichiers. \\
+pytest & \texttt{>=8.\allowbreak{}0} & Tests automatisés. \\
+\bottomrule
+\end{longtable}
+
+\begin{quote}
+\textbf{Note.} \texttt{requirements.\allowbreak{}txt} déclare aussi \texttt{Flag\allowbreak{}Embedding} et \texttt{llama-index-vector-stores-qdrant}. Aucun module du dossier \texttt{app/\allowbreak{}} ne les importe : ces dépendances ne sont pas utilisées par le code actuel. La recherche est uniquement dense et réalisée directement via le client Qdrant.
+\end{quote}
+
+\section{Fonctionnalités principales}
+
+\begin{longtable}{@{}P{0.111\linewidth}P{0.378\linewidth}P{0.441\linewidth}@{}}
+\caption{Tableau : Fonctionnalités principales}\\
+\toprule
+\textbf{Domaine} & \textbf{Fonctionnalité} & \textbf{Endpoints principaux} \\
+\midrule
+\endhead
+Comptes & Inscription, connexion, déconnexion, profil & \texttt{/\allowbreak{}auth/\allowbreak{}register}, \texttt{/\allowbreak{}auth/\allowbreak{}login}, \texttt{/\allowbreak{}auth/\allowbreak{}logout}, \texttt{/\allowbreak{}auth/\allowbreak{}me} \\
+Sessions & Création, liste, consultation, suppression & \texttt{/\allowbreak{}sessions}, \texttt{/\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}} \\
+Documents & Téléversement PDF, liste, suppression & \texttt{/\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}documents} \\
+RAG & Question sur une session, réponse sourcée & \texttt{/\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}ask} \\
+Historique & Consultation des messages d'une session & \texttt{/\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}messages} \\
+Supervision & État de santé et disponibilité du LLM & \texttt{/\allowbreak{}health} \\
+\bottomrule
+\end{longtable}
+
+\section{Notions clés}
+
+\begin{longtable}{@{}P{0.226\linewidth}P{0.704\linewidth}@{}}
+\caption{Tableau : Notions clés}\\
+\toprule
+\textbf{Terme} & \textbf{Signification dans le code} \\
+\midrule
+\endhead
+Utilisateur (\texttt{User}) & Compte authentifié. Son mot de passe n'est jamais stocké en clair. \\
+Jeton d'accès & Chaîne opaque envoyée dans \texttt{Authorization: Bearer}. Seul son SHA-256 est stocké. \\
+Session (\texttt{Session}) & Un marché public. Elle appartient à un seul utilisateur et possède sa propre collection Qdrant. \\
+Mode de session & \texttt{CLASSIC} (par défaut) ou \texttt{GUIDED}. Le mode est enregistré ; le filtrage par phase et catégorie est disponible pour les deux modes via les champs \texttt{phase} et \texttt{category}. \\
+Document (\texttt{Document}) & Un PDF téléversé dans une session, avec son statut d'ingestion. \\
+Chunk (\texttt{Chunk}) & Fragment de texte d'un document, indexé dans Qdrant. \\
+Passage (\texttt{Passage}) & Chunk retourné par une recherche, avec son score de similarité. \\
+Message (\texttt{Message}) & Question ou réponse conservée dans l'historique d'une session. \\
+\bottomrule
+\end{longtable}
+
+Ce document décrit le fonctionnement du backend actuel. Il ne présente pas l'historique des versions précédentes.
+
+\medskip\hrule\medskip
+
+\section{Glossaire}
+
+\begin{longtable}{@{}P{0.298\linewidth}P{0.632\linewidth}@{}}
+\caption{Tableau : Glossaire}\\
+\toprule
+\textbf{Terme} & \textbf{Définition dans ce backend} \\
+\midrule
+\endhead
+\textbf{Adapter} & Implémentation concrète d'un port, située dans \texttt{app/\allowbreak{}infrastructure/\allowbreak{}} (par exemple \texttt{Sqlite\allowbreak{}User\allowbreak{}Repository}, \texttt{Ollama\allowbreak{}LLM}). \\
+\textbf{Argon2id} & Fonction de hachage de mots de passe résistante aux attaques matérielles. Utilisée via \texttt{argon2-cffi} pour stocker les mots de passe. \\
+\textbf{Authorization Bearer} & Schéma HTTP où le client envoie \texttt{Authorization: Bearer <jeton>}. \\
+\textbf{Batch d'embeddings} & Lot de textes vectorisés en un seul appel. La taille est fixée à 32. \\
+\textbf{bge-m3} & Modèle d'embeddings \texttt{BAAI/\allowbreak{}bge-m3}, qui produit des vecteurs de 1024 dimensions. \\
+\textbf{Chunk} & Fragment de texte d'un document (paragraphe découpé, tableau ou bloc clé-valeur), indexé dans Qdrant. \\
+\textbf{Chevauchement (overlap)} & Partie commune entre deux chunks consécutifs d'un paragraphe (\texttt{CHUNK\_\allowbreak{}OVERLAP}). \\
+\textbf{Clean Architecture} & Organisation en couches où le domaine ne dépend d'aucune technologie externe. \\
+\textbf{Collection Qdrant} & Ensemble de points vectoriels. Ici, une collection par session, nommée \texttt{session\_\allowbreak{}<session\_\allowbreak{}id>}. \\
+\textbf{Compensation} & Annulation des effets d'une étape lorsqu'une étape ultérieure échoue. Utilisée à la création de session et dans la Saga d'ingestion. \\
+\textbf{Composition root} & Endroit où les dépendances sont instanciées et câblées. Ici, \texttt{Container} dans \texttt{container.\allowbreak{}py}. \\
+\textbf{Cascade} & Suppression automatique des lignes liées par une clé étrangère (\texttt{ON DELETE CASCADE}). \\
+\textbf{Cosinus (similarité)} & Mesure de proximité entre deux vecteurs, entre -1 et 1. Un score proche de 1 indique des textes proches. \\
+\textbf{Document} & PDF téléversé dans une session, avec son statut d'ingestion (\texttt{recu}, \texttt{en\_\allowbreak{}traitement}, \texttt{indexe}). \\
+\textbf{Embedding} & Représentation vectorielle d'un texte, produite par bge-m3. \\
+\textbf{Fail-closed} & Principe selon lequel une route sans contrôle explicite est refusée par défaut. Ici, les routeurs protégés exigent un jeton. \\
+\textbf{Fournisseur (provider)} & Fonction \texttt{get\_\allowbreak{}*()} de \texttt{container.\allowbreak{}py} utilisée par \texttt{Depends} pour obtenir un composant. \\
+\textbf{Guided (mode)} & Valeur \texttt{GUIDED} de \texttt{Session\allowbreak{}Mode}. Le mode est enregistré ; le filtrage par phase et catégorie est disponible via les champs \texttt{phase} et \texttt{category}. \\
+\textbf{Hash SHA-256 (jeton)} & Empreinte stockée à la place du jeton d'accès, pour qu'une fuite de base ne permette pas de rejouer les jetons. \\
+\textbf{Jeton d'accès (access token)} & Chaîne opaque de 43 caractères environ, générée par \texttt{secrets.\allowbreak{}token\_\allowbreak{}urlsafe(32)}, valide pendant \texttt{AUTH\_\allowbreak{}TOKEN\_\allowbreak{}TTL\_\allowbreak{}MINUTES}. \\
+\textbf{Lifespan} & Gestionnaire FastAPI exécuté au démarrage et à l'arrêt de l'application. Ici, il construit le \texttt{Container} et purge les jetons expirés. \\
+\textbf{LLM} & Large Language Model : modèle de langage génératif. Ici, \texttt{llama3.\allowbreak{}2:3b} exécuté par Ollama. \\
+\textbf{Message} & Question (\texttt{role=user}) ou réponse (\texttt{role=assistant}) enregistrée dans l'historique d'une session. \\
+\textbf{Ollama} & Serveur local qui exécute des LLM et expose une API REST (\texttt{/\allowbreak{}api/\allowbreak{}chat}, \texttt{/\allowbreak{}api/\allowbreak{}tags}). \\
+\textbf{OCR} & Reconnaissance optique de caractères. Ici, Tesseract via pytesseract, pour les pages scannées. \\
+\textbf{Passage} & Chunk retourné par une recherche vectorielle, accompagné de son score de similarité. \\
+\textbf{Payload} & Métadonnées associées à un point Qdrant (texte, page, nom de fichier, phase, catégorie). \\
+\textbf{Port} & Interface définie dans le domaine (\texttt{typing.\allowbreak{}Protocol}) que l'application utilise sans connaître l'implémentation. \\
+\textbf{PRAGMA} & Commande SQLite de configuration (\texttt{foreign\_\allowbreak{}keys}, \texttt{journal\_\allowbreak{}mode}, \texttt{busy\_\allowbreak{}timeout}). \\
+\textbf{Propriété (ownership)} & Lien entre une ressource et l'utilisateur qui la possède (\texttt{sessions.\allowbreak{}user\_\allowbreak{}id}). \\
+\textbf{Qdrant} & Base de données vectorielle, utilisée pour la recherche de similarité. \\
+\textbf{RAG} & Retrieval-Augmented Generation : génération de réponses à partir de passages récupérés dans une base documentaire. \\
+\textbf{RESTRICT} & Contrainte de clé étrangère qui interdit la suppression du parent tant que des enfants existent. \\
+\textbf{Saga} & Séquence d'étapes locales, chacune ayant une compensation. Ici, l'ingestion d'un document. \\
+\textbf{Score de confiance} & Moyenne des scores des passages retenus, arrondie à 3 décimales (\texttt{score\_\allowbreak{}confiance}). \\
+\textbf{Seuil de similarité} & Score minimal (\texttt{SCORE\_\allowbreak{}THRESHOLD}, 0,37) pour qu'un passage soit utilisé. \\
+\textbf{Session (marché)} & Entité \texttt{Session} : un marché public, possédé par un utilisateur, avec sa collection Qdrant et ses documents. \\
+\textbf{Session (authentification)} & Terme courant désignant ici un jeton d'accès. Distinct de la session de marché. \\
+\textbf{Session SQLAlchemy} & Objet qui ouvre une transaction sur la base. Chaque méthode de dépôt en ouvre une courte. \\
+\textbf{Table (type d'élément)} & Élément \texttt{TABLE} : bloc tabulaire extrait d'un PDF, converti en Markdown. \\
+\textbf{Top-k} & Nombre maximal de passages retournés par une recherche (\texttt{TOP\_\allowbreak{}K}, 5). \\
+\textbf{Upsert} & Insertion d'un point, ou remplacement s'il existe déjà avec le même identifiant. \\
+\textbf{WAL} & Write-Ahead Logging, mode de journalisation SQLite qui autorise des lectures concurrentes pendant une écriture. \\
+\bottomrule
+\end{longtable}
+

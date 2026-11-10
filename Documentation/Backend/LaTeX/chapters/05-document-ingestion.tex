@@ -1,0 +1,231 @@
+% Généré par md2latex.py à partir de 05-Document-Ingestion.md. Ne pas modifier à la main.
+\chapter{Ingestion documentaire}
+
+\section{Vue d'ensemble}
+
+L'ingestion transforme un PDF téléversé en chunks indexés dans la collection Qdrant de la session. Le processus est orchestré par \texttt{Ingest\allowbreak{}Document\allowbreak{}Use\allowbreak{}Case} (\texttt{application/\allowbreak{}ingest\_\allowbreak{}document.\allowbreak{}py}), en trois méthodes :
+
+\begin{longtable}{@{}P{0.130\linewidth}P{0.800\linewidth}@{}}
+\caption{Tableau : Vue d'ensemble}\\
+\toprule
+\textbf{Méthode} & \textbf{Rôle} \\
+\midrule
+\endhead
+\texttt{register()} & Sauvegarde du fichier, comptage des pages, création de la ligne \texttt{documents} (statut \texttt{recu}). \\
+\texttt{process()} & Extraction, découpage, embeddings, upsert Qdrant, enregistrement des chunks, statut \texttt{indexe}. \\
+\texttt{execute()} & Enchaîne \texttt{register()} puis \texttt{process()}, et applique la Saga en cas d'échec. \\
+\bottomrule
+\end{longtable}
+
+Le cas d'usage ne dépend que des ports : \texttt{File\allowbreak{}Store}, \texttt{Document\allowbreak{}Parser}, \texttt{Chunker}, \texttt{Embedder}, \texttt{Session\allowbreak{}Vector\allowbreak{}Store}, \texttt{Document\allowbreak{}Repository}.
+
+\section{Workflow d'ingestion}
+
+Endpoint : \texttt{POST /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}documents} (\texttt{multipart/\allowbreak{}form-data}, champs \texttt{file}, \texttt{phase} et \texttt{category} optionnels).
+
+\begin{figure}[H]
+\centering
+\input{figures/be-05-01}
+\caption{Diagramme : Workflow d'ingestion}
+\end{figure}
+
+\subsection{Étapes détaillées}
+
+\begin{longtable}{@{}P{0.091\linewidth}P{0.281\linewidth}P{0.558\linewidth}@{}}
+\caption{Tableau : Workflow d'ingestion}\\
+\toprule
+\textbf{\#} & \textbf{Étape} & \textbf{Détail technique} \\
+\midrule
+\endhead
+1 & Réception & \texttt{Upload\allowbreak{}File} lu intégralement en mémoire (\texttt{await file.\allowbreak{}read()}). \\
+2 & Validation du format & Contrôle de \texttt{file.\allowbreak{}content\_\allowbreak{}type == "application/\allowbreak{}pdf"}. Ce contrôle repose sur l'en-tête déclaré par le client. Aucune vérification de la signature \texttt{\%PDF} n'est faite à ce stade. \\
+3 & Identification & \texttt{get\_\allowbreak{}session\_\allowbreak{}or\_\allowbreak{}404} valide l'appartenance de la session. \\
+4 & Création de l'enregistrement & \texttt{document\_\allowbreak{}id} UUID v4 ; \texttt{hash} = SHA-256 du contenu ; fichier écrit en \texttt{data/\allowbreak{}raw/\allowbreak{}<session>/\allowbreak{}<document>/\allowbreak{}original.\allowbreak{}pdf} ; \texttt{fitz.\allowbreak{}open()} donne \texttt{nb\_\allowbreak{}pages} ; \texttt{INSERT documents} avec \texttt{statut=recu}, \texttt{type=numerique}, \texttt{phase} et \texttt{category} éventuels. \\
+5 & Passage en traitement & \texttt{update\_\allowbreak{}status(en\_\allowbreak{}traitement)}. \\
+6 & Extraction & \texttt{Py\allowbreak{}Mu\allowbreak{}Pdf\allowbreak{}Parser.\allowbreak{}extract()} produit une liste de \texttt{Page\allowbreak{}Content} (voir 5.3). \\
+7 & Découpage & \texttt{Structure\allowbreak{}Aware\allowbreak{}Chunker.\allowbreak{}split()} produit des \texttt{Chunk} ordonnés (voir 5.4). Chaque chunk reçoit \texttt{nom\_\allowbreak{}fichier}, \texttt{phase} et \texttt{category} du document. \\
+8 & Embeddings & \texttt{embed\_\allowbreak{}texts()} par lots de 32 (\texttt{embed\_\allowbreak{}batch\_\allowbreak{}size}), sans préfixe. \\
+9 & Insertion vectorielle & \texttt{upsert(session\_\allowbreak{}id, chunks, vectors)} : un \texttt{Point\allowbreak{}Struct} par chunk, \texttt{id = chunk.\allowbreak{}id}. \\
+10 & Enregistrement SQLite & \texttt{save\_\allowbreak{}chunks()} insère les lignes \texttt{chunks}. \\
+11 & Finalisation & \texttt{update\_\allowbreak{}status(indexe)}. \\
+12 & Réponse & \texttt{Document\allowbreak{}Upload\allowbreak{}Response} : \texttt{document\_\allowbreak{}id}, \texttt{session\_\allowbreak{}id}, \texttt{statut}. Le champ \texttt{statut} est toujours \texttt{indexe}, car tout échec lève une exception. \\
+\bottomrule
+\end{longtable}
+
+\begin{quote}
+\textbf{Statut \texttt{echec}.} Le statut \texttt{echec} est défini dans \texttt{Document\allowbreak{}Statut}, mais aucun code ne le persiste : la Saga supprime la ligne \texttt{documents} en cas d'échec. Un document en erreur n'apparaît donc pas dans la liste. Un document reste en \texttt{recu} ou \texttt{en\_\allowbreak{}traitement} uniquement si le processus est interrompu (arrêt du serveur) avant la fin de \texttt{execute()}.
+\end{quote}
+
+\section{Extraction du texte et des tableaux (\texttt{Py\allowbreak{}Mu\allowbreak{}Pdf\allowbreak{}Parser})}
+
+Le parseur (\texttt{infrastructure/\allowbreak{}parsing/\allowbreak{}pdf\_\allowbreak{}parser.\allowbreak{}py}) traite chaque page indépendamment. Le résultat est une liste de \texttt{Page\allowbreak{}Content}, chacune contenant des \texttt{Layout\allowbreak{}Element} typés.
+
+\subsection{Décision OCR par page}
+
+La couche de texte native est évaluée à partir de plusieurs indicateurs :
+
+\begin{longtable}{@{}P{0.169\linewidth}P{0.308\linewidth}P{0.454\linewidth}@{}}
+\caption{Tableau : Extraction du texte et des tableaux (`PyMuPdfParser`)}\\
+\toprule
+\textbf{Indicateur} & \textbf{Calcul} & \textbf{Seuil ou règle} \\
+\midrule
+\endhead
+Nombre de caractères & Somme des longueurs des mots & Inférieur à \texttt{min\_\allowbreak{}chars\_\allowbreak{}for\_\allowbreak{}text=20} : OCR (« texte natif absent ou trop court »). \\
+Qualité & Caractères valides et mots plausibles & Inférieure à 0,6 : OCR (« texte natif illisible »). \\
+Couverture image & Surface des images / surface de la page & Au moins 0,6 \textbf{et} couche OCR invisible (ratio au moins 0,5) : OCR. \\
+Étendue verticale & Hauteur du texte / hauteur de la page & Au moins 0,6 (scan) et inférieure à 0,5 : OCR (« texte natif limité à une zone »). \\
+\bottomrule
+\end{longtable}
+
+Si l'OCR est déclenché, le texte natif est \textbf{conservé} lorsqu'il possède au moins 90 \% des mots plausibles produits par l'OCR. Sinon, le résultat OCR remplace le texte natif.
+
+Pour une page native fiable, les grandes images (au moins 20 \% de la page) contenant peu de mots natifs (au plus 5) sont également passées à l'OCR, zone par zone.
+
+\subsection{Tableaux}
+
+\begin{longtable}{@{}P{0.135\linewidth}P{0.398\linewidth}P{0.398\linewidth}@{}}
+\caption{Tableau : Extraction du texte et des tableaux (`PyMuPdfParser`)}\\
+\toprule
+\textbf{Source} & \textbf{Méthode} & \textbf{Résultat} \\
+\midrule
+\endhead
+PDF natif & \texttt{page.\allowbreak{}find\_\allowbreak{}tables()} puis \texttt{table.\allowbreak{}to\_\allowbreak{}markdown()} & Élément \texttt{TABLE} au format Markdown. Les mots du tableau sont retirés du texte courant. \\
+Scan & Détection des traits de grille dans l'image (\texttt{\_\allowbreak{}extract\_\allowbreak{}rules}, \texttt{\_\allowbreak{}grids\_\allowbreak{}from\_\allowbreak{}rules}), cellules relues une à une & Élément \texttt{TABLE} en Markdown. \\
+Alignement spatial & Détection de « rivières » de blanc entre colonnes (\texttt{\_\allowbreak{}spatial\_\allowbreak{}tables}) & Élément \texttt{TABLE} en Markdown si la structure est tabulaire. \\
+\bottomrule
+\end{longtable}
+
+\subsection{OCR Tesseract}
+
+\begin{itemize}
+\item Rendu de la page à 300 DPI, prétraitement avant lecture (fond normalisé, contraste, binarisation d'Otsu, débruitage, redressement de l'inclinaison entre 0,5° et 5°, suppression des traits de tableau).
+\item L'encre colorée (stylo, tampons) est séparée de l'encre imprimée et lue à part.
+\item Langues : variable \texttt{OCR\_\allowbreak{}LANGUAGES} (défaut \texttt{fra+ara}). Tesseract ne lit jamais les deux langues dans une seule passe : une passe est faite pour les langues de gauche à droite, une autre pour les langues de droite à gauche (\texttt{ara}). Les segments peu fiables sont relus en arabe. Les nombres sont départagés avec le modèle \texttt{eng}.
+\item Configuration Tesseract : \texttt{--psm 11 --dpi 300 -c tessedit\_\allowbreak{}do\_\allowbreak{}invert=0}, avec un délai de 180 secondes par appel.
+\item L'ordre de lecture est reconstruit à partir des coordonnées, avec un algorithme bidi simplifié.
+\item Si Tesseract ou une langue est absent, l'OCR est désactivé avec un avertissement dans les logs, et le texte natif est utilisé.
+\end{itemize}
+
+\subsection{Types d'éléments}
+
+\begin{longtable}{@{}P{0.149\linewidth}P{0.293\linewidth}P{0.488\linewidth}@{}}
+\caption{Tableau : Extraction du texte et des tableaux (`PyMuPdfParser`)}\\
+\toprule
+\textbf{Type (\texttt{Element\allowbreak{}Type})} & \textbf{Origine} & \textbf{Règle de détection} \\
+\midrule
+\endhead
+\texttt{TABLE} & Détection de tableau (natif ou scan) & Bloc tabulaire en Markdown. \\
+\texttt{HEADING} & Texte court & Moins de 15 mots, au plus 2 lignes, texte en majuscules ou en casse titre. \\
+\texttt{KEY\_\allowbreak{}VALUE} & Texte structuré & Au moins 2 lignes, dont au moins 2 contiennent \texttt{:}. \\
+\texttt{PARAGRAPH} & Par défaut & Tout le reste. \\
+\bottomrule
+\end{longtable}
+
+Le texte de chaque élément est nettoyé : normalisation Unicode NFKC, recollement des mots coupés en fin de ligne (\texttt{-\textbackslash{}n}), réduction des espaces. Les éléments d'une page sont triés par position verticale puis horizontale.
+
+\section{Découpage en chunks (\texttt{Structure\allowbreak{}Aware\allowbreak{}Chunker})}
+
+Le découpage dépend du type de l'élément :
+
+\begin{longtable}{@{}P{0.070\linewidth}P{0.213\linewidth}P{0.262\linewidth}P{0.386\linewidth}@{}}
+\caption{Tableau : Découpage en chunks (`StructureAwareChunker`)}\\
+\toprule
+\textbf{Type} & \textbf{Stratégie} & \textbf{Taille maximale} & \textbf{Particularité} \\
+\midrule
+\endhead
+\texttt{HEADING} & Fusionné avec l'élément suivant & — & Le titre est ajouté au début du bloc suivant (séparé par un saut de ligne). Un titre orphelin devient un \texttt{PARAGRAPH}. \\
+\texttt{TABLE} & Découpage par lignes de données & 1 600 caractères (2 $\times$ \texttt{CHUNK\_\allowbreak{}SIZE}) & Si le tableau dépasse la taille, il est découpé par lignes. Les deux premières lignes (en-tête Markdown) sont répétées en tête de chaque chunk. \\
+\texttt{KEY\_\allowbreak{}VALUE} & Regroupement de lignes & 800 caractères & Les lignes sont regroupées sans les couper. \\
+\texttt{PARAGRAPH} & \texttt{Sentence\allowbreak{}Splitter} de llama-index & \texttt{CHUNK\_\allowbreak{}SIZE} = 800 et \texttt{CHUNK\_\allowbreak{}OVERLAP} = 150 & Découpage par phrases avec chevauchement. La taille est exprimée dans l'unité du splitter (tokens), contrairement aux autres types qui sont mesurés en caractères. \\
+\bottomrule
+\end{longtable}
+
+Chaque chunk reçoit un \texttt{id} UUID v4, son \texttt{document\_\allowbreak{}id}, sa \texttt{page}, sa \texttt{position} (ordre global dans le document) et son \texttt{element\_\allowbreak{}type}. Les chunks vides sont ignorés.
+
+\subsection{Différence entre texte courant et tableaux}
+
+\begin{itemize}
+\item Un \textbf{paragraphe} est découpé en phrases avec chevauchement : le contexte est préservé entre chunks adjacents.
+\item Un \textbf{tableau} n'est jamais coupé au milieu d'une ligne. Chaque chunk reste un tableau Markdown valide grâce à la répétition de l'en-tête. Le system prompt demande au LLM de traiter un bloc \texttt{TABLE} comme des données tabulaires.
+\end{itemize}
+
+\section{Embeddings}
+
+\texttt{Hugging\allowbreak{}Face\allowbreak{}Embedder} (\texttt{infrastructure/\allowbreak{}embeddings/\allowbreak{}embedder.\allowbreak{}py}) enveloppe \texttt{Hugging\allowbreak{}Face\allowbreak{}Embedding} de llama-index avec le modèle \texttt{BAAI/\allowbreak{}bge-m3} :
+
+\begin{longtable}{@{}P{0.106\linewidth}P{0.402\linewidth}P{0.421\linewidth}@{}}
+\caption{Tableau : Embeddings}\\
+\toprule
+\textbf{Paramètre} & \textbf{Valeur} & \textbf{Source} \\
+\midrule
+\endhead
+Modèle & \texttt{BAAI/\allowbreak{}bge-m3} & \texttt{EMBEDDING\_\allowbreak{}MODEL} \\
+Dimension & 1024 & \texttt{EMBEDDING\_\allowbreak{}DIM} (vérifiée par \texttt{scripts/\allowbreak{}offline\_\allowbreak{}assets.\allowbreak{}py --check}) \\
+Périphérique & \texttt{cpu} & \texttt{EMBEDDING\_\allowbreak{}DEVICE} \\
+Normalisation & \texttt{True} (valeur par défaut du code, non configurable par \texttt{.\allowbreak{}env}) & \texttt{normalize} \\
+Taille de lot & 32 & valeur par défaut du code \\
+Préfixes & Aucun (chaînes vides) & \texttt{query\_\allowbreak{}prefix}, \texttt{passage\_\allowbreak{}prefix} \\
+\bottomrule
+\end{longtable}
+
+Les passages sont vectorisés avec \texttt{get\_\allowbreak{}text\_\allowbreak{}embedding\_\allowbreak{}batch}, la question avec \texttt{get\_\allowbreak{}query\_\allowbreak{}embedding}.
+
+\section{Stockage Qdrant}
+
+L'upsert écrit un point par chunk dans \texttt{session\_\allowbreak{}<session\_\allowbreak{}id>}. Le payload contient \texttt{chunk\_\allowbreak{}id}, \texttt{document\_\allowbreak{}id}, \texttt{filename}, \texttt{page}, \texttt{position}, \texttt{element\_\allowbreak{}type}, \texttt{phase}, \texttt{category} et \texttt{texte} (voir 3.3).
+
+\section{Saga de compensation}
+
+Le principe est documenté dans \texttt{Ingest\allowbreak{}Document\allowbreak{}Use\allowbreak{}Case} : aucune transaction ne couvre SQLite, Qdrant et le disque. Chaque étape ayant créé une ressource est annulée en cas d'échec ultérieur.
+
+\subsection{Compensation dans \texttt{register()}}
+
+Si \texttt{fitz.\allowbreak{}open()} ou l'insertion SQLite échoue, le dossier \texttt{data/\allowbreak{}raw/\allowbreak{}<session>/\allowbreak{}<document>/\allowbreak{}} est supprimé et l'exception est relancée. Aucun PDF orphelin ne subsiste.
+
+\subsection{Compensation dans \texttt{execute()}}
+
+Si \texttt{process()} échoue, \texttt{\_\allowbreak{}compensate()} exécute, dans cet ordre et de façon best-effort :
+
+\begin{enumerate}[start=1]
+\item \texttt{vector\_\allowbreak{}store.\allowbreak{}delete\_\allowbreak{}document()} : supprime \textbf{uniquement} les points de ce document. La collection est conservée.
+\item \texttt{file\_\allowbreak{}store.\allowbreak{}delete\_\allowbreak{}document()} : supprime le dossier du document.
+\item \texttt{document\_\allowbreak{}repo.\allowbreak{}delete\_\allowbreak{}document()} : supprime la ligne \texttt{documents}, et les chunks par cascade.
+\end{enumerate}
+
+Chaque étape est protégée par \texttt{try/\allowbreak{}except} et journalisée. L'exception initiale est ensuite relancée.
+
+\subsection{Cas traités}
+
+\begin{longtable}{@{}P{0.396\linewidth}P{0.534\linewidth}@{}}
+\caption{Tableau : Saga de compensation}\\
+\toprule
+\textbf{Panne} & \textbf{Conséquence} \\
+\midrule
+\endhead
+PDF invalide ou non lisible & \texttt{fitz.\allowbreak{}open} échoue dans \texttt{register()} : fichier supprimé, \texttt{500}. \\
+Parseur, OCR ou chunker en erreur & Saga : \texttt{500} (ou \texttt{422} si \texttt{Value\allowbreak{}Error}). \\
+Embeddings en erreur & Saga : aucun point Qdrant créé, fichier et ligne supprimés. \\
+Qdrant indisponible pendant l'upsert & Saga : \texttt{delete\_\allowbreak{}document} peut lui-même échouer et est journalisé. \\
+SQLite en erreur après l'upsert (\texttt{save\_\allowbreak{}chunks}) & Saga : les points Qdrant du document sont supprimés. \\
+\bottomrule
+\end{longtable}
+
+\begin{quote}
+\textbf{Comportement en cas d'échec de la compensation.} Si la compensation Qdrant échoue (Qdrant injoignable pendant la Saga), des points orphelins peuvent subsister dans la collection. Le code ne contient pas de nettoyage automatique de ces points.
+\end{quote}
+
+\section{Suppression d'un document}
+
+Endpoint : \texttt{DELETE /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}documents/\allowbreak{}\{document\_\allowbreak{}id\}} (\texttt{204}).
+
+\begin{enumerate}[start=1]
+\item Vérification que le document existe dans la session (\texttt{get\_\allowbreak{}document}), sinon \texttt{404}.
+\item \texttt{Ingest\allowbreak{}Document\allowbreak{}Use\allowbreak{}Case.\allowbreak{}delete()} : Qdrant (\texttt{delete\_\allowbreak{}document}), puis fichier, puis SQLite (\texttt{delete\_\allowbreak{}document}, cascade).
+\end{enumerate}
+
+Si Qdrant échoue, l'exception se propage avant toute écriture SQLite : la ligne reste et l'opération peut être réessayée. La route renvoie alors \texttt{500}.
+
+\section{Liste des documents}
+
+\texttt{GET /\allowbreak{}sessions/\allowbreak{}\{session\_\allowbreak{}id\}/\allowbreak{}documents} retourne pour chaque document : \texttt{id}, \texttt{nom\_\allowbreak{}fichier}, \texttt{statut}, \texttt{nb\_\allowbreak{}pages}, \texttt{phase}, \texttt{category}. Les documents sont triés par date de création décroissante.
+

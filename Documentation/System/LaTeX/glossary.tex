@@ -1,0 +1,25 @@
+% Glossaire de la documentation système.
+\chapter*{Glossaire}
+\addcontentsline{toc}{chapter}{Glossaire}\label{ch:glossaire}
+
+\begin{longtable}{@{}P{0.26\linewidth}P{0.70\linewidth}@{}}
+\caption{Glossaire technique du système}\label{tab:glossaire-systeme}\\
+\toprule \textbf{Terme} & \textbf{Définition} \\ \midrule
+\endfirsthead
+\toprule \textbf{Terme} & \textbf{Définition} \\ \midrule
+\endhead
+\bottomrule
+\endfoot
+Ancrage de passage & Passage retourné avec la réponse, identifié par le fichier et la page d'origine. \\
+bge-m3 & Modèle d'embeddings \texttt{BAAI/bge-m3} produisant des vecteurs de 1024 dimensions. \\
+Chunk & Fragment de texte d'un document, indexé dans Qdrant et enregistré dans SQLite. \\
+Collection Qdrant & Ensemble de points vectoriels ; ici une collection par session, nommée \texttt{session\_<id>}. \\
+Embedding & Représentation vectorielle d'un texte, utilisée pour la recherche sémantique. \\
+Jeton Bearer & Jeton envoyé dans l'en-tête \texttt{Authorization: Bearer <jeton>}. \\
+LLM & Grand modèle de langage généraliste ; ici \texttt{llama3.2:3b} servi par Ollama. \\
+Ollama & Service local exposant une API REST pour exécuter le LLM. \\
+RAG & Retrieval-Augmented Generation : génération de réponses à partir de passages récupérés. \\
+Saga & Séquence d'étapes avec compensation en cas d'échec, utilisée pour l'ingestion. \\
+Seuil de similarité & Score cosinus minimal (0.37 par défaut) pour qu'un passage soit utilisé. \\
+Session & Un marché public, avec ses documents, sa collection vectorielle et son historique. \\
+\end{longtable}

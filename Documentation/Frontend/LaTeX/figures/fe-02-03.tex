@@ -1,0 +1,18 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.879}{%
+\begin{tikzpicture}[
+  nd/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  dm/.style={draw=primary, fill=white, diamond, align=center, font=\footnotesize, inner sep=1pt},
+  st/.style={circle, fill=primary, inner sep=2.5pt},
+  arr/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[nd] (nUI) at (0.00,0.00) {Upload\-Dropzone};
+\node[nd] (nENG) at (5.88,0.00) {Upload\-Engine \\ \_by\-Id, \_queue, \\ \_controllers};
+\node[nd] (nUPL) at (11.76,0.64) {upload\-Document() \\ POST \\ /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}documents};
+\node[nd] (nHOOK) at (11.76,-1.05) {use\-Documents.add\-Local};
+\draw[arr] (nUI) -- node[el] {enqueue(entries)} (nENG);
+\draw[arr] (nENG) -- node[el] {drain : au plus 2 envois} (nUPL);
+\draw[arr] (nUPL) -- node[el] {onProgress 0..100} (nENG);
+\draw[arr] (nENG) -- node[el] {snapshot immuable} (nUI);
+\draw[arr] (nENG) -- node[el] {subscribeIndexed} (nHOOK);
+\end{tikzpicture}}

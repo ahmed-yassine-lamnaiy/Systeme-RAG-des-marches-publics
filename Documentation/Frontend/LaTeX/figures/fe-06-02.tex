@@ -1,0 +1,33 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{1.000}{%
+\begin{tikzpicture}[
+  ph/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  ll/.style={dashed, draw=black!40},
+  ma/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  mr/.style={->, >=stealth, dashed, draw=black!70, line width=0.5pt},
+  ml/.style={font=\scriptsize, align=center, inner sep=1pt},
+  bl/.style={font=\tiny\itshape, text=primary, anchor=west}]
+\node[ph, text width=2.70cm] (hnMI) at (1.70,-0.43) {Message\-Input};
+\draw[ll] (1.70,-0.76) -- (1.70,-6.38);
+\node[ph, text width=2.70cm] (hnC) at (4.70,-0.43) {use\-Chat};
+\draw[ll] (4.70,-0.76) -- (4.70,-6.38);
+\node[ph, text width=2.70cm] (hnA) at (7.70,-0.43) {api.js};
+\draw[ll] (7.70,-0.76) -- (7.70,-6.38);
+\node[ph, text width=2.70cm] (hnBE) at (10.70,-0.43) {Backend};
+\draw[ll] (10.70,-0.76) -- (10.70,-6.38);
+\node[ph, text width=2.70cm] (hnAC) at (13.70,-0.43) {Answer\-Card};
+\draw[ll] (13.70,-0.76) -- (13.70,-6.38);
+\node[ml, anchor=south, text width=2.75cm] at (3.20,-1.22) {ask(question, \{ \\ phase?, \\ category? \})};
+\draw[ma] (1.70,-1.26) -- (4.70,-1.26);
+\node[ml, anchor=south, text width=2.75cm] at (6.20,-2.14) {ask\-Question(session\-Id, \\ question, meta)};
+\draw[ma] (4.70,-2.18) -- (7.70,-2.18);
+\node[ml, anchor=south, text width=2.75cm] at (9.20,-2.86) {POST \\ /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}ask \\ (timeout 300 s)};
+\draw[ma] (7.70,-2.90) -- (10.70,-2.90);
+\node[ml, anchor=south, text width=2.75cm] at (9.20,-3.78) {200 \{ reponse, \\ est\_repondu, \\ score\_confiance, \\ passages \}};
+\draw[mr] (10.70,-3.82) -- (7.70,-3.82);
+\node[ml, anchor=south, text width=2.75cm] at (6.20,-4.90) {\{ reponse, \\ est\-Repondu, \\ score\-Confiance, \\ passages \}};
+\draw[mr] (7.70,-4.94) -- (4.70,-4.94);
+\node[ml, anchor=south, text width=8.75cm] at (9.20,-6.02) {message assistant avec passages};
+\draw[ma] (4.70,-6.06) -- (13.70,-6.06);
+\end{tikzpicture}
+}

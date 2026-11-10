@@ -1,0 +1,53 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.876}{%
+\begin{tikzpicture}[
+  nd/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  dm/.style={draw=primary, fill=white, diamond, align=center, font=\footnotesize, inner sep=1pt},
+  st/.style={circle, fill=primary, inner sep=2.5pt},
+  arr/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[nd] (nA) at (-2.69,-1.23) {1. Réception du fichier \\ (Upload\-File)};
+\node[dm] (nB) at (-2.44,-4.22) {2. Content-Type = \\ application/\allowbreak{}pdf ?};
+\node[nd] (nB1) at (-5.79,-7.01) {400 Seuls les PDF sont \\ acceptés.};
+\node[dm] (nC) at (-0.17,-7.01) {Fichier non vide ?};
+\node[nd] (nC1) at (-5.38,-9.53) {400 Le fichier PDF est \\ vide.};
+\node[nd] (nD) at (-0.59,-9.53) {3. Identification : \\ get\_session\_or\_404};
+\node[nd] (nE) at (2.61,-1.23) {4. register() : SHA-256, \\ fichier \\ data/\allowbreak{}raw/\allowbreak{}session/\allowbreak{}doc, \\ fitz.open pour nb\_pages, \\ INSERT documents (recu)};
+\node[nd] (nF) at (2.97,-4.22) {5. process() : statut \\ en\_traitement};
+\node[nd] (nG) at (5.62,-7.01) {6. \\ Py\-Mu\-Pdf\-Parser.extract() \\ : texte natif, tableaux, \\ OCR};
+\node[nd] (nH) at (4.79,-9.53) {7. \\ Structure\-Aware\-Chunker.split() \\ : chunks typés};
+\node[nd] (nI) at (0.00,-11.84) {8. \\ Hugging\-Face\-Embedder.embed\_texts() \\ : bge-m3, 1024 dim.};
+\node[nd] (nJ) at (0.00,-13.94) {9. Qdrant upsert dans \\ session\_<id>};
+\node[nd] (nK) at (0.00,-15.83) {10. save\_chunks() : \\ INSERT chunks};
+\node[nd] (nL) at (-2.26,-17.72) {11. \\ update\_status(indexe)};
+\node[nd] (nM) at (-2.26,-19.82) {12. 201 Created : \\ document\_id, session\_id, \\ statut=indexe};
+\node[nd] (nS) at (2.44,-17.72) {Saga : compensation};
+\node[nd] (nS1) at (2.69,-19.82) {Qdrant : delete des \\ points document\_id};
+\node[nd] (nS2) at (0.00,-21.92) {Fichier : suppression du \\ dossier document};
+\node[nd] (nS3) at (0.00,-24.02) {SQLite : DELETE \\ documents (cascade \\ chunks)};
+\node[nd] (nR) at (0.00,-26.12) {Exception relancée : 422 \\ si Value\-Error, sinon 500};
+\draw[arr] (nA) -- (nB);
+\draw[arr] (nB) -- node[el] {non} (nB1);
+\draw[arr] (nB) -- node[el] {oui} (nC);
+\draw[arr] (nC) -- node[el] {non} (nC1);
+\draw[arr] (nC) -- node[el] {oui} (nD);
+\draw[arr] (nE) -- (nF);
+\draw[arr] (nF) -- (nG);
+\draw[arr] (nG) -- (nH);
+\draw[arr] (nH) -- (nI);
+\draw[arr] (nI) -- (nJ);
+\draw[arr] (nJ) -- (nK);
+\draw[arr] (nK) -- (nL);
+\draw[arr] (nL) -- (nM);
+\draw[arr, dashed] (nE) -- node[el] {échec} (nS);
+\draw[arr, dashed] (nF) -- node[el] {échec} (nS);
+\draw[arr, dashed] (nG) -- node[el] {échec} (nS);
+\draw[arr, dashed] (nH) -- node[el] {échec} (nS);
+\draw[arr, dashed] (nI) -- node[el] {échec} (nS);
+\draw[arr, dashed] (nJ) -- node[el] {échec} (nS);
+\draw[arr, dashed] (nK) -- node[el] {échec} (nS);
+\draw[arr] (nS) -- (nS1);
+\draw[arr] (nS1) -- (nS2);
+\draw[arr] (nS2) -- (nS3);
+\draw[arr] (nS3) -- (nR);
+\end{tikzpicture}}

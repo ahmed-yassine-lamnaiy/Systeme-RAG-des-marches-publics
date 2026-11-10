@@ -1,0 +1,24 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{1.000}{%
+\begin{tikzpicture}[
+  nd/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  dm/.style={draw=primary, fill=white, diamond, align=center, font=\footnotesize, inner sep=1pt},
+  st/.style={circle, fill=primary, inner sep=2.5pt},
+  arr/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[st] (nSTART1) at (0.00,-0.39) {};
+\node[nd] (nEmis) at (0.00,-1.85) {Emis};
+\node[nd] (nActif) at (0.00,-3.33) {Actif};
+\node[nd] (nRevoque) at (-1.35,-4.79) {Revoque};
+\node[nd] (nExpire) at (1.35,-4.79) {Expire};
+\node[nd] (nSupprime) at (-1.35,-6.26) {Supprime};
+\node[st] (nEND2) at (1.35,-6.26) {};
+\node[st] (nEND3) at (0.00,-7.73) {};
+\draw[arr] (nSTART1) -- node[el] {login() réussi} (nEmis);
+\draw[arr] (nEmis) -- node[el] {première requête authentifiée} (nActif);
+\draw[arr] (nActif) -- node[el] {POST /auth/logout} (nRevoque);
+\draw[arr] (nActif) -- node[el] {expires\_at atteint} (nExpire);
+\draw[arr] (nExpire) -- node[el] {authenticate() ou purge\_expired()} (nSupprime);
+\draw[arr] (nRevoque) -- (nEND2);
+\draw[arr] (nSupprime) -- (nEND3);
+\end{tikzpicture}}

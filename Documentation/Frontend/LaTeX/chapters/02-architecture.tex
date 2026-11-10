@@ -1,0 +1,97 @@
+% Généré par md2latex.py à partir de 02-Architecture.md. Ne pas modifier à la main.
+\chapter{Architecture du frontend}
+
+\section{Vue d'ensemble}
+
+Le frontend suit une organisation en couches simples, sans routeur ni gestionnaire d'état global. Chaque couche a une responsabilité unique :
+
+\begin{longtable}{@{}P{0.215\linewidth}P{0.358\linewidth}P{0.358\linewidth}@{}}
+\caption{Tableau : Vue d'ensemble}\\
+\toprule
+\textbf{Couche} & \textbf{Emplacement} & \textbf{Responsabilité} \\
+\midrule
+\endhead
+Point d'entrée & \texttt{src/\allowbreak{}main.\allowbreak{}jsx} & Monte l'application et enveloppe l'arbre dans les fournisseurs globaux \\
+Fournisseurs globaux & \texttt{context/\allowbreak{}Theme\allowbreak{}Context.\allowbreak{}jsx}, \texttt{auth/\allowbreak{}Auth\allowbreak{}Provider.\allowbreak{}jsx} & Thème, état d'authentification \\
+Garde d'authentification et racine & \texttt{src/\allowbreak{}App.\allowbreak{}jsx} & Choisit entre écran de chargement, écran de connexion et espace utilisateur \\
+Moteur d'upload & \texttt{upload/\allowbreak{}upload\allowbreak{}Engine.\allowbreak{}js}, \texttt{upload/\allowbreak{}Upload\allowbreak{}Provider.\allowbreak{}jsx} & File d'attente des téléversements, indépendante du cycle de rendu React \\
+Hooks métier & \texttt{hooks/\allowbreak{}use\allowbreak{}Sessions.\allowbreak{}js}, \texttt{hooks/\allowbreak{}use\allowbreak{}Documents.\allowbreak{}js}, \texttt{hooks/\allowbreak{}use\allowbreak{}Chat.\allowbreak{}js} & Logique de données d'un domaine (sessions, documents, conversation) \\
+Services & \texttt{services/\allowbreak{}api.\allowbreak{}js} & Client HTTP unique, normalisation des réponses, messages d'erreur en français \\
+Composants & \texttt{components/\allowbreak{}} & Présentation et interactions utilisateur \\
+Persistance locale & \texttt{auth/\allowbreak{}token\allowbreak{}Store.\allowbreak{}js} & Accès unique au jeton (\texttt{session\allowbreak{}Storage}) \\
+\bottomrule
+\end{longtable}
+
+\section{Arbre des fournisseurs et des composants}
+
+\begin{figure}[H]
+\centering
+\input{figures/fe-02-01}
+\caption{Diagramme : Arbre des fournisseurs et des composants}
+\end{figure}
+
+\section{Séquence de démarrage}
+
+Au chargement de la page, le frontend vérifie d'abord le jeton stocké, avant d'afficher quoi que ce soit de protégé :
+
+\begin{figure}[H]
+\centering
+\input{figures/fe-02-02}
+\caption{Diagramme : Séquence de démarrage}
+\end{figure}
+
+\section{Routage et navigation}
+
+Le frontend ne contient pas de routeur. La « navigation » repose sur l'état React :
+
+\begin{longtable}{@{}P{0.403\linewidth}P{0.267\linewidth}P{0.259\linewidth}@{}}
+\caption{Tableau : Routage et navigation}\\
+\toprule
+\textbf{Condition} & \textbf{Vue affichée} & \textbf{Composant} \\
+\midrule
+\endhead
+\texttt{status === "checking"} & Spinner plein écran & \texttt{Full\allowbreak{}Screen\allowbreak{}Spinner} (dans \texttt{App.\allowbreak{}jsx}) \\
+\texttt{status === "anonymous"} & Connexion ou création de compte & \texttt{Login\allowbreak{}Page} \\
+\texttt{status === "authenticated"}, aucune session active & Message d'accueil & \texttt{Empty\allowbreak{}State} (dans \texttt{App.\allowbreak{}jsx}) \\
+\texttt{status === "authenticated"}, session active & Espace de conversation & \texttt{Chat\allowbreak{}Workspace} \\
+\bottomrule
+\end{longtable}
+
+La session active est mémorisée par utilisateur dans \texttt{local\allowbreak{}Storage} (clé \texttt{rag.\allowbreak{}active\allowbreak{}Session\allowbreak{}Id.\allowbreak{}<user\allowbreak{}Id>}), ce qui permet de la restaurer après un rechargement de page. Le chapitre 5 détaille ce mécanisme.
+
+\section{Isolation par clés React}
+
+Deux clés React garantissent qu'aucun état ne survit à un changement de contexte :
+
+\begin{longtable}{@{}P{0.171\linewidth}P{0.126\linewidth}P{0.633\linewidth}@{}}
+\caption{Tableau : Isolation par clés React}\\
+\toprule
+\textbf{Élément} & \textbf{Clé} & \textbf{Effet} \\
+\midrule
+\endhead
+\texttt{Upload\allowbreak{}Provider} & \texttt{user.\allowbreak{}id} & Un changement d'utilisateur démonte le moteur d'upload. \texttt{cancel\allowbreak{}All()} annule et purge tous les téléversements. \\
+\texttt{Chat\allowbreak{}Workspace} & \texttt{session.\allowbreak{}id} & Un changement de session réinitialise les hooks \texttt{use\allowbreak{}Documents}, \texttt{use\allowbreak{}Chat} et l'état local (brouillon, filtres, tiroir). \\
+\bottomrule
+\end{longtable}
+
+\section{Architecture du moteur d'upload}
+
+Le moteur d'upload est une classe impérative (\texttt{Upload\allowbreak{}Engine}). Sa file d'attente est la source de vérité opérationnelle ; l'interface s'y abonne par \texttt{use\allowbreak{}Sync\allowbreak{}External\allowbreak{}Store}.
+
+\begin{figure}[H]
+\centering
+\input{figures/fe-02-03}
+\caption{Diagramme : Architecture du moteur d'upload}
+\end{figure}
+
+Le moteur capture le \texttt{session\allowbreak{}Id} au moment de l'ajout. Un téléversement reste donc rattaché à la session d'origine, même si l'utilisateur change de session pendant l'envoi.
+
+\section{Styles et thème}
+
+\begin{itemize}
+\item Les styles sont écrits en classes utilitaires Tailwind CSS. Le fichier \texttt{src/\allowbreak{}index.\allowbreak{}css} ne contient que les directives \texttt{@tailwind} et quelques règles de base (police, fond, texte).
+\item Le mode sombre est piloté par la classe \texttt{dark} ajoutée à l'élément \texttt{<html>} par \texttt{Theme\allowbreak{}Context}.
+\item Les classes \texttt{prose} (plugin \texttt{@tailwindcss/\allowbreak{}typography}) mettent en forme les réponses Markdown, en clair comme en sombre (\texttt{dark:prose-invert}).
+\item Les composants utilisent la fonction \texttt{cn()} (\texttt{utils/\allowbreak{}cn.\allowbreak{}js}), qui s'appuie sur \texttt{clsx}, pour composer les classes conditionnelles.
+\end{itemize}
+

@@ -1,0 +1,169 @@
+% Généré par md2latex.py à partir de Workflow.md. Ne pas modifier à la main.
+\chapter{Flux de fonctionnement de l'application}
+
+Ce chapitre décrit les flux réellement implémentés, de bout en bout, entre le frontend, le backend et les services locaux. Chaque flux renvoie aux chapitres détaillés du backend ou du frontend.
+
+\section{A. Démarrage de l'application}
+
+\subsection{A.1 Frontend}
+
+\begin{enumerate}[start=1]
+\item Le serveur Vite (\texttt{npm run dev}) sert \texttt{index.\allowbreak{}html}, qui charge \texttt{src/\allowbreak{}main.\allowbreak{}jsx}.
+\item \texttt{main.\allowbreak{}jsx} monte \texttt{Theme\allowbreak{}Provider} (préférence de thème lue dans \texttt{local\allowbreak{}Storage}), puis \texttt{Auth\allowbreak{}Provider}.
+\item \texttt{Auth\allowbreak{}Provider} lit le jeton dans \texttt{session\allowbreak{}Storage}. S'il n'existe pas, l'écran de connexion s'affiche. S'il existe, l'application appelle \texttt{GET /\allowbreak{}auth/\allowbreak{}me} avant d'afficher l'espace utilisateur.
+\item Après connexion, \texttt{App} monte \texttt{Upload\allowbreak{}Provider}, puis \texttt{use\allowbreak{}Sessions} charge la liste des sessions par \texttt{GET /\allowbreak{}sessions}.
+\end{enumerate}
+
+\subsection{A.2 Backend}
+
+\begin{enumerate}[start=1]
+\item Uvicorn importe \texttt{app.\allowbreak{}main}. Le logging est configuré, \texttt{get\_\allowbreak{}settings()} lit \texttt{.\allowbreak{}env} et crée les dossiers \texttt{data/\allowbreak{}}, \texttt{data/\allowbreak{}raw/\allowbreak{}}, \texttt{data/\allowbreak{}work/\allowbreak{}} et \texttt{data/\allowbreak{}qdrant/\allowbreak{}}.
+\item L'application FastAPI est créée avec le gestionnaire \texttt{lifespan}, puis le middleware CORS et les routeurs sont montés.
+\item Le \texttt{lifespan} construit le conteneur (\texttt{get\_\allowbreak{}container()}). Cette étape ouvre le moteur SQLite (PRAGMA, création des tables), instancie l'analyseur PDF et le découpeur, charge le modèle bge-m3 et crée le client Qdrant.
+\item Les jetons expirés sont purgés.
+\item Le backend interroge Ollama (\texttt{GET /\allowbreak{}api/\allowbreak{}tags}). Si le modèle est installé, un préchauffage est lancé dans un thread séparé. Sinon, un avertissement est journalisé. L'absence d'Ollama ne bloque pas le démarrage.
+\item Le backend accepte les requêtes. Qdrant n'est pas vérifié à ce stade.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\input{figures/sys-02-01}
+\caption{Diagramme : A. Démarrage de l'application}
+\end{figure}
+
+\subsection{A.3 Vérification}
+
+\begin{longtable}{@{}P{0.658\linewidth}P{0.272\linewidth}@{}}
+\caption{Tableau : A. Démarrage de l'application}\\
+\toprule
+\textbf{Vérification} & \textbf{Moyen} \\
+\midrule
+\endhead
+Backend opérationnel et LLM prêt & \texttt{GET /\allowbreak{}health} \\
+Session active et jeton valide & \texttt{GET /\allowbreak{}auth/\allowbreak{}me} \\
+\bottomrule
+\end{longtable}
+
+\section{B. Authentification de l'utilisateur}
+
+\subsection{B.1 Inscription}
+
+\begin{enumerate}[start=1]
+\item L'utilisateur saisit un nom (3 à 32 caractères : lettres, chiffres, \texttt{.\allowbreak{}}, \texttt{\_\allowbreak{}}, \texttt{-}) et un mot de passe (8 à 128 caractères). Le frontend valide ces règles avant l'envoi.
+\item \texttt{POST /\allowbreak{}auth/\allowbreak{}register} : le backend normalise le nom (\texttt{strip().\allowbreak{}lower()}), vérifie son unicité et hache le mot de passe avec Argon2id. La réponse est \texttt{201} avec \texttt{User\allowbreak{}Response}.
+\item Le frontend enchaîne automatiquement sur la connexion.
+\end{enumerate}
+
+\subsection{B.2 Connexion et émission du jeton}
+
+\begin{enumerate}[start=1]
+\item \texttt{POST /\allowbreak{}auth/\allowbreak{}login} avec \texttt{username} et \texttt{password}.
+\item Le backend vérifie le mot de passe. En cas d'échec, le message est identique pour un compte inconnu et pour un mot de passe erroné. Après 5 échecs dans une fenêtre glissante (valeur par défaut), le compte est verrouillé pendant 15 minutes et la réponse est \texttt{429}.
+\item Le backend génère un jeton aléatoire de 32 octets, en stocke uniquement le SHA-256 dans \texttt{auth\_\allowbreak{}tokens}, et renvoie le jeton en clair une seule fois, avec \texttt{expires\_\allowbreak{}at} (480 minutes par défaut).
+\item Le frontend stocke \texttt{\{ token, expires\allowbreak{}At, user \}} dans \texttt{session\allowbreak{}Storage}.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\input{figures/sys-02-02}
+\caption{Diagramme : B. Authentification de l'utilisateur}
+\end{figure}
+
+\subsection{B.3 Requêtes authentifiées}
+
+Chaque requête vers une route protégée porte l'en-tête \texttt{Authorization: Bearer <jeton>}. Le backend calcule le SHA-256 du jeton, recherche la ligne correspondante, vérifie son expiration et retrouve l'utilisateur. Un jeton expiré est supprimé. Une absence de jeton ou un jeton inconnu produit une réponse \texttt{401}. Le frontend traite cette réponse par une déconnexion locale.
+
+\subsection{B.4 Déconnexion}
+
+\begin{enumerate}[start=1]
+\item L'utilisateur clique sur le bouton de déconnexion du menu utilisateur.
+\item Le frontend envoie \texttt{POST /\allowbreak{}auth/\allowbreak{}logout}. Le backend supprime la ligne du jeton et répond \texttt{204}.
+\item Le frontend purge \texttt{session\allowbreak{}Storage}, annule les téléversements en cours et revient à l'écran de connexion. Cette purge a lieu même si l'appel échoue.
+\end{enumerate}
+
+\section{C. Ingestion d'un document}
+
+\begin{figure}[H]
+\centering
+\input{figures/sys-02-03}
+\caption{Diagramme : C. Ingestion d'un document}
+\end{figure}
+
+\subsection{Étapes détaillées}
+
+\begin{enumerate}[start=1]
+\item \textbf{Sélection.} En mode \texttt{CLASSIC}, les fichiers sont envoyés dès la sélection. En mode \texttt{GUIDED}, l'utilisateur choisit d'abord la phase et la catégorie de chaque fichier.
+\item \textbf{Validation locale.} Le moteur refuse les fichiers qui ne sont pas des PDF, les fichiers vides, les fichiers de plus de 50 Mo et les doublons déjà en cours dans la session.
+\item \textbf{Envoi.} Le moteur envoie au plus deux fichiers simultanément. La progression est affichée pendant l'envoi.
+\item \textbf{Traitement backend.} Le backend exécute l'ingestion de manière synchrone. Le détail des douze étapes figure dans Backend/Markdown/05-Document-Ingestion.md.
+\item \textbf{Compensation.} En cas d'erreur, la saga supprime les points Qdrant, le dossier du document et la ligne \texttt{documents}. Le document n'apparaît donc pas dans la liste.
+\item \textbf{Réponse.} Le frontend ajoute le document à la liste sans nouvel appel, puis affiche « Indexé ».
+\end{enumerate}
+
+\section{D. Question et réponse (RAG)}
+
+\begin{figure}[H]
+\centering
+\input{figures/sys-02-04}
+\caption{Diagramme : D. Question et réponse (RAG)}
+\end{figure}
+
+\subsection{Étapes détaillées}
+
+\begin{longtable}{@{}P{0.108\linewidth}P{0.156\linewidth}P{0.665\linewidth}@{}}
+\caption{Tableau : D. Question et réponse (RAG)}\\
+\toprule
+\textbf{\#} & \textbf{Étape} & \textbf{Résultat} \\
+\midrule
+\endhead
+1 & Validation & \texttt{question} d'au moins 3 caractères. Les filtres \texttt{phase} et \texttt{category} sont optionnels. \\
+2 & Autorisation & La session doit appartenir à l'utilisateur, sinon \texttt{404}. \\
+3 & Trace & La question est enregistrée avant la recherche. \\
+4 & Recherche & Les 5 passages les plus proches sont recherchés dans la collection de la session seule. \\
+5 & Seuil & Seuls les passages au score d'au moins 0.37 sont conservés. \\
+6 & Refus & Sans passage retenu, le LLM n'est pas appelé. La réponse est « Je ne sais pas d'après les documents fournis. » \\
+7 & Génération & Le LLM répond uniquement à partir du contexte. Un délai dépassé ou un LLM indisponible produit une erreur \texttt{503}. \\
+8 & Réponse & \texttt{reponse}, \texttt{est\_\allowbreak{}repondu}, \texttt{score\_\allowbreak{}confiance} (moyenne des scores retenus) et \texttt{passages}. \\
+\bottomrule
+\end{longtable}
+
+Les détails figurent dans Backend/Markdown/06-RAG-Pipeline.md.
+
+\section{E. Gestion des sessions et des conversations}
+
+\subsection{E.1 Création d'une session}
+
+\begin{figure}[H]
+\centering
+\input{figures/sys-02-05}
+\caption{Diagramme : E. Gestion des sessions et des conversations}
+\end{figure}
+
+Le frontend ajoute la session à la liste et la sélectionne. La référence doit être non vide.
+
+\subsection{E.2 Liste et sélection}
+
+\begin{itemize}
+\item \texttt{GET /\allowbreak{}sessions} ne renvoie que les sessions de l'utilisateur authentifié.
+\item Le frontend mémorise l'identifiant de la session active par utilisateur (\texttt{rag.\allowbreak{}active\allowbreak{}Session\allowbreak{}Id.\allowbreak{}<user\allowbreak{}Id>}).
+\item Au chargement, si l'identifiant mémorisé n'existe plus, il est ignoré.
+\end{itemize}
+
+\subsection{E.3 Historique}
+
+\texttt{GET /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}messages} renvoie les messages dans l'ordre chronologique : \texttt{role} (\texttt{user} ou \texttt{assistant}), \texttt{content} et \texttt{created\_\allowbreak{}at}. Les passages et les scores ne sont pas enregistrés : ils ne sont visibles que dans la réponse reçue en direct.
+
+\subsection{E.4 Suppression d'une session}
+
+\begin{figure}[H]
+\centering
+\input{figures/sys-02-06}
+\caption{Diagramme : E. Gestion des sessions et des conversations}
+\end{figure}
+
+Côté frontend, les téléversements de la session sont annulés avant l'appel. Si la session supprimée était active, la première session restante devient active.
+
+\subsection{E.5 Isolation}
+
+Chaque ressource est vérifiée à deux niveaux : la route valide la propriété de la session, puis le dépôt filtre à nouveau sur \texttt{session\_\allowbreak{}id}. Une recherche vectorielle n'interroge que la collection de la session demandée. Les détails figurent dans Backend/Markdown/03-Data-Model.md.
+

@@ -1,0 +1,60 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.995}{%
+\begin{tikzpicture}[
+  ph/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  ll/.style={dashed, draw=black!40},
+  ma/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  mr/.style={->, >=stealth, dashed, draw=black!70, line width=0.5pt},
+  ml/.style={font=\scriptsize, align=center, inner sep=1pt},
+  bl/.style={font=\tiny\itshape, text=primary, anchor=west}]
+\node[ph, text width=2.25cm] (hnC) at (1.70,-0.43) {Client};
+\draw[ll] (1.70,-0.76) -- (1.70,-16.13);
+\node[ph, text width=2.25cm] (hnR) at (4.25,-0.43) {routes/\allowbreak{}auth.py};
+\draw[ll] (4.25,-0.76) -- (4.25,-16.13);
+\node[ph, text width=2.25cm] (hnA) at (6.80,-0.43) {Auth\-Service};
+\draw[ll] (6.80,-0.76) -- (6.80,-16.13);
+\node[ph, text width=2.25cm] (hnU) at (9.35,-0.43) {Sqlite\-User\-Repository};
+\draw[ll] (9.35,-0.76) -- (9.35,-16.13);
+\node[ph, text width=2.25cm] (hnH) at (11.90,-0.43) {Argon2Password\-Hasher};
+\draw[ll] (11.90,-0.76) -- (11.90,-16.13);
+\node[ph, text width=2.25cm] (hnT) at (14.45,-0.43) {Sqlite\-Auth\-Token\-Repository};
+\draw[ll] (14.45,-0.76) -- (14.45,-16.13);
+\node[ml, anchor=south, text width=2.30cm] at (2.98,-1.22) {POST \\ /\allowbreak{}auth/\allowbreak{}login \\ \{username, \\ password\}};
+\draw[ma] (1.70,-1.26) -- (4.25,-1.26);
+\node[ml, anchor=south, text width=2.30cm] at (5.53,-2.34) {login(username, \\ password)};
+\draw[ma] (4.25,-2.38) -- (6.80,-2.38);
+\node[bl] at (0.05,-3.10) {alt : 5 échecs ou plus dans les 15 dernières minutes};
+\node[ml, anchor=south, text width=2.30cm] at (5.53,-3.56) {Too\-Many\-Login\-Attempts\-Error};
+\draw[mr] (6.80,-3.60) -- (4.25,-3.60);
+\node[ml, anchor=south, text width=2.30cm] at (2.98,-4.08) {429 Too Many \\ Requests};
+\draw[mr] (4.25,-4.12) -- (1.70,-4.12);
+\node[ml, anchor=south, text width=2.30cm] at (8.07,-4.95) {get\_by\_username(name)};
+\draw[ma] (6.80,-4.99) -- (9.35,-4.99);
+\node[bl] at (0.05,-5.51) {alt : compte inconnu};
+\node[ml, anchor=south, text width=4.85cm] at (9.35,-5.97) {verify(\_dummy\_hash, \\ password)};
+\draw[ma] (6.80,-6.01) -- (11.90,-6.01);
+\node[ml, anchor=south, text width=2.30cm] at (5.53,-6.69) {Invalid\-Credentials\-Error};
+\draw[mr] (6.80,-6.73) -- (4.25,-6.73);
+\node[ml, anchor=south, text width=2.30cm] at (2.98,-7.21) {401 \\ Identifiants \\ invalides.};
+\draw[mr] (4.25,-7.25) -- (1.70,-7.25);
+\node[bl] at (0.05,-8.17) {else : mot de passe faux};
+\node[ml, anchor=south, text width=4.85cm] at (9.35,-8.63) {verify(password\_hash, \\ password) = False};
+\draw[ma] (6.80,-8.67) -- (11.90,-8.67);
+\node[ml, anchor=south, text width=2.30cm] at (5.53,-9.35) {Invalid\-Credentials\-Error};
+\draw[mr] (6.80,-9.39) -- (4.25,-9.39);
+\node[ml, anchor=south, text width=2.30cm] at (2.98,-9.87) {401 \\ Identifiants \\ invalides.};
+\draw[mr] (4.25,-9.91) -- (1.70,-9.91);
+\node[bl] at (0.05,-10.83) {else : identifiants corrects};
+\node[bl] at (0.05,-11.33) {opt : hash obsolète};
+\node[ml, anchor=south, text width=2.30cm] at (8.07,-11.79) {update\_password\_hash(user.id, \\ rehash)};
+\draw[ma] (6.80,-11.83) -- (9.35,-11.83);
+\node[ml, anchor=south, text width=7.40cm] at (10.62,-12.66) {purge\_expired(now)};
+\draw[ma] (6.80,-12.70) -- (14.45,-12.70);
+\node[ml, anchor=south, text width=7.40cm] at (10.62,-13.18) {add(Auth\-Token(sha256(raw), user.id, now, \\ now + TTL))};
+\draw[ma] (6.80,-13.22) -- (14.45,-13.22);
+\node[ml, anchor=south, text width=2.30cm] at (5.53,-13.90) {Issued\-Token(raw, \\ expires\_at, \\ user)};
+\draw[mr] (6.80,-13.94) -- (4.25,-13.94);
+\node[ml, anchor=south, text width=2.30cm] at (2.98,-14.82) {200 \\ Token\-Response \\ (jeton brut, \\ une seule \\ fois)};
+\draw[mr] (4.25,-14.86) -- (1.70,-14.86);
+\end{tikzpicture}
+}

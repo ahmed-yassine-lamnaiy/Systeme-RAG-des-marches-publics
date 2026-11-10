@@ -1,0 +1,143 @@
+% Généré par md2latex.py à partir de System-Architecture.md. Ne pas modifier à la main.
+\chapter{Architecture globale du système}
+
+\section{Objectif}
+
+Le système est un assistant RAG (Retrieval-Augmented Generation) destiné à l'analyse des marchés publics au Maroc. Un utilisateur authentifié crée une session par marché public, y téléverse les pièces du marché (cahier des charges, règlement de consultation, pièces administratives, etc.), puis pose des questions en langage naturel. Chaque réponse est construite uniquement à partir des passages retrouvés dans les documents de la session, et cite sa source au format \texttt{[fichier, p.\allowbreak{}X]}.
+
+Lorsqu'aucun passage n'atteint le seuil de pertinence, le LLM n'est pas appelé et le système répond : « Je ne sais pas d'après les documents fournis. »
+
+\section{Composants}
+
+\begin{longtable}{@{}P{0.156\linewidth}P{0.209\linewidth}P{0.163\linewidth}P{0.402\linewidth}@{}}
+\caption{Tableau : Composants}\\
+\toprule
+\textbf{Composant} & \textbf{Technologie} & \textbf{Adresse par défaut} & \textbf{Rôle} \\
+\midrule
+\endhead
+Frontend & React 18, Vite 8 & \texttt{http:/\allowbreak{}/\allowbreak{}localhost:5173} & Interface utilisateur, appels REST au backend \\
+Backend & FastAPI, Uvicorn & \texttt{http:/\allowbreak{}/\allowbreak{}localhost:8000} & API REST, authentification, ingestion, RAG \\
+Base relationnelle & SQLite (\texttt{data/\allowbreak{}meta.\allowbreak{}db}) & Fichier local & Utilisateurs, jetons, sessions, documents, chunks, messages \\
+Stockage des fichiers & Système de fichiers (\texttt{data/\allowbreak{}raw/\allowbreak{}}) & Dossier local & PDF d'origine, un dossier par document \\
+Base vectorielle & Qdrant & \texttt{http:/\allowbreak{}/\allowbreak{}localhost:6333} & Vecteurs des chunks, une collection par session \\
+Modèle d'embeddings & BAAI/bge-m3 & Chargé en local (CPU) & Vecteurs de 1024 dimensions pour les chunks et les questions \\
+LLM & Ollama, \texttt{llama3.\allowbreak{}2:3b} & \texttt{http:/\allowbreak{}/\allowbreak{}localhost:11434} & Génération de la réponse à partir du contexte \\
+\bottomrule
+\end{longtable}
+
+\section{Architecture globale}
+
+\begin{figure}[H]
+\centering
+\input{figures/sys-01-01}
+\caption{Diagramme : Architecture globale}
+\end{figure}
+
+Le navigateur n'accède qu'au frontend. Le frontend n'accède qu'au backend. Seul le backend accède aux stockages et aux modèles.
+
+\section{Responsabilités du frontend}
+
+\begin{itemize}
+\item Présenter l'authentification, la liste des sessions, les documents et le fil de conversation.
+\item Conserver le jeton d'accès dans \texttt{session\allowbreak{}Storage} et l'envoyer à chaque requête.
+\item Convertir les réponses du backend pour l'affichage (noms de champs, Markdown, pastilles de sources).
+\item Gérer la file des téléversements (validation locale, concurrence de deux envois, annulation).
+\item Ne jamais décider des règles métier : l'isolation, la validation et le refus d'une réponse relèvent du backend.
+\end{itemize}
+
+\section{Responsabilités du backend}
+
+\begin{itemize}
+\item Authentifier chaque requête (jeton Bearer) et vérifier la propriété de chaque session.
+\item Recevoir, valider et indexer les PDF : extraction, OCR, découpage, embeddings, insertion vectorielle.
+\item Rechercher les passages pertinents dans la collection de la session, appliquer le seuil de similarité, construire le prompt et appeler le LLM.
+\item Persister les messages, les métadonnées et les comptes dans SQLite.
+\item Exposer l'état de santé du service et du LLM (\texttt{GET /\allowbreak{}health}).
+\end{itemize}
+
+\section{Communication frontend et backend}
+
+\begin{longtable}{@{}P{0.235\linewidth}P{0.695\linewidth}@{}}
+\caption{Tableau : Communication frontend et backend}\\
+\toprule
+\textbf{Aspect} & \textbf{Mise en œuvre} \\
+\midrule
+\endhead
+Protocole & HTTP, corps au format JSON ; \texttt{multipart/\allowbreak{}form-data} pour les PDF \\
+Adresse & \texttt{VITE\_\allowbreak{}API\_\allowbreak{}URL} côté frontend, \texttt{http:/\allowbreak{}/\allowbreak{}localhost:8000} par défaut \\
+Authentification & En-tête \texttt{Authorization: Bearer <jeton>}, jeton opaque de 32 octets encodé en base64 url-safe \\
+Durée du jeton & 480 minutes par défaut (\texttt{AUTH\_\allowbreak{}TOKEN\_\allowbreak{}TTL\_\allowbreak{}MINUTES}) \\
+CORS & Origines autorisées : \texttt{http:/\allowbreak{}/\allowbreak{}localhost:5173} et \texttt{http:/\allowbreak{}/\allowbreak{}127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:5173} \\
+Délais & 120 s par défaut côté frontend, 300 s pour les questions \\
+Format des erreurs & \texttt{\{ "detail": ".\allowbreak{}.\allowbreak{}.\allowbreak{}" \}}, traduit en message français par le frontend \\
+\bottomrule
+\end{longtable}
+
+Le détail des endpoints figure dans Backend/Markdown/07-REST-API.md, et l'intégration côté client dans Frontend/Markdown/06-Backend-Integration.md.
+
+\section{Couche API du backend}
+
+La couche API regroupe cinq routeurs : \texttt{auth}, \texttt{sessions}, \texttt{documents}, \texttt{ask} et \texttt{messages}. Les routeurs \texttt{sessions}, \texttt{documents}, \texttt{ask} et \texttt{messages} sont protégés par la dépendance \texttt{get\_\allowbreak{}current\_\allowbreak{}user}. Seul \texttt{auth} est public, en plus de \texttt{GET /\allowbreak{}health}.
+
+Pour chaque requête sur une session, la dépendance \texttt{get\_\allowbreak{}session\_\allowbreak{}or\_\allowbreak{}404} vérifie que la session appartient à l'utilisateur authentifié. Une session étrangère produit une réponse \texttt{404}, identique à une session inexistante.
+
+\section{Base relationnelle}
+
+SQLite est le stockage des métadonnées. Il contient six tables : \texttt{users}, \texttt{auth\_\allowbreak{}tokens}, \texttt{sessions}, \texttt{documents}, \texttt{chunks} et \texttt{messages}. Le texte des chunks n'y est pas stocké : il réside dans le payload Qdrant. Les clés étrangères sont actives et les suppressions se propagent en cascade, sauf la suppression d'un utilisateur possédant des sessions, interdite par \texttt{RESTRICT}. Le détail figure dans Backend/Markdown/03-Data-Model.md.
+
+\section{Base vectorielle}
+
+Qdrant stocke un point par chunk, avec un vecteur de 1024 valeurs et un payload (identifiants, nom de fichier, page, type d'élément, phase, catégorie, texte). Chaque session dispose d'une collection nommée \texttt{session\_\allowbreak{}<session\_\allowbreak{}id>}. La distance est cosinus. Les recherches ne portent jamais sur plusieurs sessions à la fois.
+
+\section{Modèle d'embeddings}
+
+BAAI/bge-m3 produit les vecteurs de 1024 dimensions, sans préfixe, pour les chunks et pour les questions. Le modèle est chargé en mémoire au démarrage du backend, sur le périphérique défini par \texttt{EMBEDDING\_\allowbreak{}DEVICE} (\texttt{cpu} par défaut).
+
+\section{LLM}
+
+Le LLM est servi par Ollama, avec le modèle \texttt{llama3.\allowbreak{}2:3b} par défaut. Les paramètres principaux sont :
+
+\begin{longtable}{@{}P{0.568\linewidth}P{0.362\linewidth}@{}}
+\caption{Tableau : LLM}\\
+\toprule
+\textbf{Paramètre} & \textbf{Valeur par défaut} \\
+\midrule
+\endhead
+Température & 0.1 \\
+Tokens générés maximum & 1024 \\
+Fenêtre de contexte & 8192 \\
+Délai d'attente & 300 s \\
+Durée de maintien en mémoire & 30 minutes \\
+\bottomrule
+\end{longtable}
+
+Si Ollama est absent, le backend démarre quand même : il journalise un avertissement, et répond \texttt{503} aux questions tant que le service ou le modèle n'est pas disponible.
+
+\section{Services externes et locaux}
+
+\begin{longtable}{@{}P{0.072\linewidth}P{0.416\linewidth}P{0.442\linewidth}@{}}
+\caption{Tableau : Services externes et locaux}\\
+\toprule
+\textbf{Service} & \textbf{Lancement} & \textbf{Dépendance au démarrage} \\
+\midrule
+\endhead
+Qdrant & Service local à lancer avant le backend & Non vérifié au démarrage ; les erreurs apparaissent à la première opération vectorielle \\
+Ollama & \texttt{ollama serve} puis \texttt{ollama pull llama3.\allowbreak{}2:3b} & Non bloquant ; état vérifié par \texttt{GET /\allowbreak{}health} \\
+bge-m3 & Téléchargé au premier usage, puis chargé depuis le cache & Chargé à la construction du conteneur, donc avant d'accepter les requêtes \\
+\bottomrule
+\end{longtable}
+
+Un mode hors ligne est documenté dans Backend/Markdown/08-Installation.md.
+
+\section{Initialisation et exécution}
+
+Au démarrage, le backend construit le conteneur de dépendances, crée le schéma SQLite s'il n'existe pas, purge les jetons expirés et vérifie la disponibilité d'Ollama. Le frontend, quant à lui, ne contacte le backend qu'à partir de l'affichage de la page. La séquence détaillée figure dans Workflow.md.
+
+\section{Interactions entre composants}
+
+\begin{figure}[H]
+\centering
+\input{figures/sys-01-02}
+\caption{Diagramme : Interactions entre composants}
+\end{figure}
+

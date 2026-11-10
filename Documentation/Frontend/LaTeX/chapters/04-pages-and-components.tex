@@ -1,0 +1,172 @@
+% Généré par md2latex.py à partir de 04-Pages-and-Components.md. Ne pas modifier à la main.
+\chapter{Pages, vues et composants}
+
+\section{Vues principales}
+
+L'application ne comporte pas de pages distinctes. Elle comporte quatre vues, sélectionnées par l'état d'authentification et par la session active.
+
+\begin{longtable}{@{}P{0.133\linewidth}P{0.249\linewidth}P{0.133\linewidth}P{0.415\linewidth}@{}}
+\caption{Tableau : Vues principales}\\
+\toprule
+\textbf{Vue} & \textbf{Condition d'affichage} & \textbf{Composant racine} & \textbf{Contenu} \\
+\midrule
+\endhead
+Vérification & \texttt{status === "checking"} & \texttt{Full\allowbreak{}Screen\allowbreak{}Spinner} & Spinner pendant la revalidation du jeton \\
+Connexion & \texttt{status === "anonymous"} & \texttt{Login\allowbreak{}Page} & Formulaire de connexion ou de création de compte \\
+Accueil & Authentifié, aucune session active & \texttt{Empty\allowbreak{}State} & Message de bienvenue ou invitation à sélectionner une session \\
+Espace de session & Authentifié, session active & \texttt{Chat\allowbreak{}Workspace} & En-tête, fil de conversation, saisie, tiroir des documents \\
+\bottomrule
+\end{longtable}
+
+\section{Authentification}
+
+\begin{longtable}{@{}P{0.099\linewidth}P{0.284\linewidth}P{0.547\linewidth}@{}}
+\caption{Tableau : Authentification}\\
+\toprule
+\textbf{Composant} & \textbf{Fichier} & \textbf{Responsabilité} \\
+\midrule
+\endhead
+\texttt{Login\allowbreak{}Page} & \texttt{components/\allowbreak{}auth/\allowbreak{}Login\allowbreak{}Page.\allowbreak{}jsx} & Deux modes (\texttt{login} et \texttt{register}), validation côté client, affichage des erreurs, bascule entre les modes. \\
+\texttt{User\allowbreak{}Menu} & \texttt{components/\allowbreak{}auth/\allowbreak{}User\allowbreak{}Menu.\allowbreak{}jsx} & Affiche l'initiale et le nom de l'utilisateur, bouton de déconnexion avec état de chargement. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Règles de validation de \texttt{Login\allowbreak{}Page}}
+
+\begin{longtable}{@{}P{0.218\linewidth}P{0.482\linewidth}P{0.230\linewidth}@{}}
+\caption{Tableau : Authentification}\\
+\toprule
+\textbf{Champ} & \textbf{Règle en création de compte} & \textbf{Règle en connexion} \\
+\midrule
+\endhead
+Nom d'utilisateur & Expression régulière \texttt{\textasciicircum{}[A-Za-z0-9.\allowbreak{}\_\allowbreak{}-]\{3,32\}\$} & Obligatoire \\
+Mot de passe & Entre 8 et 128 caractères & Obligatoire \\
+Confirmation & Identique au mot de passe & Non demandée \\
+\bottomrule
+\end{longtable}
+
+La validation du frontend est un retour immédiat. Le backend reste l'arbitre : ses schémas \texttt{Register\allowbreak{}Request} et \texttt{Login\allowbreak{}Request} appliquent les mêmes contraintes. En cas d'échec, le mot de passe et sa confirmation sont vidés.
+
+\section{Barre latérale}
+
+\begin{longtable}{@{}P{0.137\linewidth}P{0.316\linewidth}P{0.477\linewidth}@{}}
+\caption{Tableau : Barre latérale}\\
+\toprule
+\textbf{Composant} & \textbf{Fichier} & \textbf{Responsabilité} \\
+\midrule
+\endhead
+\texttt{Sidebar} & \texttt{components/\allowbreak{}sidebar/\allowbreak{}Sidebar.\allowbreak{}jsx} & Conteneur : bouton « Nouvelle session », recherche, liste, menu utilisateur. Statique sur bureau, glissant sur mobile. \\
+\texttt{Search\allowbreak{}Bar} & \texttt{components/\allowbreak{}sidebar/\allowbreak{}Search\allowbreak{}Bar.\allowbreak{}jsx} & Filtre local des sessions par référence (sans appel réseau). \\
+\texttt{Session\allowbreak{}List} & \texttt{components/\allowbreak{}sidebar/\allowbreak{}Session\allowbreak{}List.\allowbreak{}jsx} & Liste des sessions avec badge de mode (\texttt{Libre} ou \texttt{Guidé}). L'élément actif porte \texttt{aria-current}. \\
+\texttt{New\allowbreak{}Session\allowbreak{}Modal} & \texttt{components/\allowbreak{}sidebar/\allowbreak{}New\allowbreak{}Session\allowbreak{}Modal.\allowbreak{}jsx} & Saisie de la référence du marché (obligatoire) et choix du mode \texttt{CLASSIC} ou \texttt{GUIDED}. \\
+\bottomrule
+\end{longtable}
+
+La barre latérale se referme automatiquement sur mobile après la sélection d'une session.
+
+\section{Espace de session}
+
+\begin{longtable}{@{}P{0.157\linewidth}P{0.308\linewidth}P{0.465\linewidth}@{}}
+\caption{Tableau : Espace de session}\\
+\toprule
+\textbf{Composant} & \textbf{Fichier} & \textbf{Responsabilité} \\
+\midrule
+\endhead
+\texttt{Header} & \texttt{components/\allowbreak{}layout/\allowbreak{}Header.\allowbreak{}jsx} & Référence de la session, badge de mode, bouton « Documents (n) », suppression avec confirmation, bascule de thème. \\
+\texttt{Chat\allowbreak{}Workspace} & \texttt{components/\allowbreak{}session/\allowbreak{}Chat\allowbreak{}Workspace.\allowbreak{}jsx} & Racine de la session. Connecte les hooks \texttt{use\allowbreak{}Documents}, \texttt{use\allowbreak{}Chat} et le sélecteur d'upload. \\
+\texttt{Chat\allowbreak{}Area} & \texttt{components/\allowbreak{}chat/\allowbreak{}Chat\allowbreak{}Area.\allowbreak{}jsx} & Fil des messages : squelettes pendant le chargement de l'historique, état vide, défilement automatique. \\
+\texttt{Question\allowbreak{}Card} & \texttt{components/\allowbreak{}chat/\allowbreak{}Question\allowbreak{}Card.\allowbreak{}jsx} & Affichage d'une question de l'utilisateur. \\
+\texttt{Answer\allowbreak{}Card} & \texttt{components/\allowbreak{}chat/\allowbreak{}Answer\allowbreak{}Card.\allowbreak{}jsx} & Affichage d'une réponse : erreur, refus, ou contenu Markdown avec sources. \\
+\texttt{Markdown\allowbreak{}Renderer} & \texttt{components/\allowbreak{}chat/\allowbreak{}Markdown\allowbreak{}Renderer.\allowbreak{}jsx} & Rendu Markdown (\texttt{react-markdown} et \texttt{remark-gfm}). Les liens s'ouvrent dans un nouvel onglet avec \texttt{rel="noopener noreferrer"}. \\
+\texttt{Citation\allowbreak{}Chip} & \texttt{components/\allowbreak{}chat/\allowbreak{}Citation\allowbreak{}Chip.\allowbreak{}jsx} & Pastille « fichier · p.X » ; le type de bloc et le score apparaissent en info-bulle. \\
+\texttt{Loading\allowbreak{}Animation} & \texttt{components/\allowbreak{}chat/\allowbreak{}Loading\allowbreak{}Animation.\allowbreak{}jsx} & Indicateur animé affiché pendant la génération de la réponse. \\
+\texttt{Message\allowbreak{}Input} & \texttt{components/\allowbreak{}chat/\allowbreak{}Message\allowbreak{}Input.\allowbreak{}jsx} & Zone de saisie. En mode \texttt{GUIDED}, sélecteurs de phase et de catégorie. \\
+\texttt{Suggested\allowbreak{}Questions} & \texttt{components/\allowbreak{}chat/\allowbreak{}Suggested\allowbreak{}Questions.\allowbreak{}jsx} & Questions suggérées, affichées quand la conversation est vide. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Comportement de \texttt{Answer\allowbreak{}Card}}
+
+\texttt{Answer\allowbreak{}Card} distingue trois cas :
+
+\begin{longtable}{@{}P{0.093\linewidth}P{0.268\linewidth}P{0.569\linewidth}@{}}
+\caption{Tableau : Espace de session}\\
+\toprule
+\textbf{Cas} & \textbf{Condition} & \textbf{Affichage} \\
+\midrule
+\endhead
+Erreur & \texttt{message.\allowbreak{}error} renseigné & Message d'erreur en rouge (\texttt{role="alert"}) \\
+Refus & \texttt{message.\allowbreak{}answered === false} & Texte « Je ne sais pas : aucune information pertinente n'a été trouvée dans les documents de ce marché. » \\
+Réponse & Sinon & Contenu Markdown, puis pastilles de sources si des passages existent \\
+\bottomrule
+\end{longtable}
+
+Les messages rechargés depuis l'historique ne contiennent que \texttt{role} et \texttt{content}. Ils n'affichent donc jamais de pastilles de sources ni de score.
+
+\section{Documents}
+
+\begin{longtable}{@{}P{0.135\linewidth}P{0.326\linewidth}P{0.469\linewidth}@{}}
+\caption{Tableau : Documents}\\
+\toprule
+\textbf{Composant} & \textbf{Fichier} & \textbf{Responsabilité} \\
+\midrule
+\endhead
+\texttt{Documents\allowbreak{}Drawer} & \texttt{components/\allowbreak{}documents/\allowbreak{}Documents\allowbreak{}Drawer.\allowbreak{}jsx} & Tiroir latéral droit (portail dans \texttt{document.\allowbreak{}body}), fermeture par clic sur le fond ou par la touche Échap. \\
+\texttt{Upload\allowbreak{}Dropzone} & \texttt{components/\allowbreak{}documents/\allowbreak{}Upload\allowbreak{}Dropzone.\allowbreak{}jsx} & Zone de dépôt, sélection multiple, file des téléversements avec statut, relance, annulation et retrait. \\
+\texttt{Document\allowbreak{}Item} & \texttt{components/\allowbreak{}documents/\allowbreak{}Document\allowbreak{}Item.\allowbreak{}jsx} & Ligne d'un document : nom, statut, nombre de pages, phase et catégorie, suppression en deux temps. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Parcours de l'upload}
+
+\begin{itemize}
+\item En mode \texttt{CLASSIC}, les fichiers sont envoyés dès leur sélection.
+\item En mode \texttt{GUIDED}, les fichiers sont d'abord placés dans une zone de préparation. Pour chaque fichier, l'utilisateur choisit une phase et peut saisir une catégorie. Le bouton « Téléverser (n) » lance l'envoi.
+\item Le statut de chaque fichier est affiché : \texttt{En attente}, pourcentage pendant l'envoi, \texttt{Indexé}, \texttt{Annulé} ou message d'erreur.
+\end{itemize}
+
+\section{Composants transverses}
+
+\begin{longtable}{@{}P{0.120\linewidth}P{0.260\linewidth}P{0.551\linewidth}@{}}
+\caption{Tableau : Composants transverses}\\
+\toprule
+\textbf{Composant} & \textbf{Fichier} & \textbf{Usage} \\
+\midrule
+\endhead
+\texttt{Modal} & \texttt{components/\allowbreak{}ui/\allowbreak{}Modal.\allowbreak{}jsx} & Fenêtre modale à titre, pilotée par les props \texttt{open}, \texttt{on\allowbreak{}Close} et \texttt{title}. Utilisée par \texttt{New\allowbreak{}Session\allowbreak{}Modal} et par la confirmation de suppression de session. \\
+\texttt{Skeleton} & \texttt{components/\allowbreak{}ui/\allowbreak{}Skeleton.\allowbreak{}jsx} & Bloc de chargement animé pendant la récupération de l'historique et de la liste des documents. \\
+\texttt{Spinner} & \texttt{components/\allowbreak{}ui/\allowbreak{}Spinner.\allowbreak{}jsx} & Indicateur de chargement, taille paramétrable. \\
+\texttt{Theme\allowbreak{}Toggle} & \texttt{components/\allowbreak{}Theme\allowbreak{}Toggle.\allowbreak{}jsx} & Sélecteur segmenté Clair, Sombre, Système. Présent dans l'en-tête de session, dans \texttt{Empty\allowbreak{}State} et dans \texttt{Login\allowbreak{}Page}. \\
+\bottomrule
+\end{longtable}
+
+\section{Relations entre composants}
+
+\begin{figure}[H]
+\centering
+\input{figures/fe-04-01}
+\caption{Diagramme : Relations entre composants}
+\end{figure}
+
+\section{Interactions utilisateur}
+
+\begin{longtable}{@{}P{0.299\linewidth}P{0.173\linewidth}P{0.458\linewidth}@{}}
+\caption{Tableau : Interactions utilisateur}\\
+\toprule
+\textbf{Action} & \textbf{Composant} & \textbf{Résultat} \\
+\midrule
+\endhead
+Créer une session & \texttt{New\allowbreak{}Session\allowbreak{}Modal} & Appel \texttt{POST /\allowbreak{}sessions}, la session créée devient active \\
+Sélectionner une session & \texttt{Session\allowbreak{}List} & Mise à jour de la session active et de \texttt{local\allowbreak{}Storage} \\
+Rechercher une session & \texttt{Search\allowbreak{}Bar} & Filtre local sur la référence \\
+Poser une question & \texttt{Message\allowbreak{}Input} & Appel \texttt{POST /\allowbreak{}sessions/\allowbreak{}\{id\}/\allowbreak{}ask}, réponse ajoutée au fil \\
+Cliquer sur une question suggérée & \texttt{Suggested\allowbreak{}Questions} & Remplit le brouillon, sans envoi automatique \\
+Ouvrir les documents & \texttt{Header} & Ouvre \texttt{Documents\allowbreak{}Drawer} et recharge la liste \\
+Téléverser un ou plusieurs PDF & \texttt{Upload\allowbreak{}Dropzone} & Ajout à la file du moteur d'upload \\
+Supprimer un document & \texttt{Document\allowbreak{}Item} & Confirmation en deux temps, puis \texttt{DELETE} \\
+Supprimer une session & \texttt{Header} & Confirmation, puis \texttt{DELETE /\allowbreak{}sessions/\allowbreak{}\{id\}} \\
+Changer de thème & \texttt{Theme\allowbreak{}Toggle} & Mise à jour de la classe \texttt{dark} et de \texttt{local\allowbreak{}Storage} \\
+Se déconnecter & \texttt{User\allowbreak{}Menu} & Révocation côté serveur, puis purge locale \\
+\bottomrule
+\end{longtable}
+

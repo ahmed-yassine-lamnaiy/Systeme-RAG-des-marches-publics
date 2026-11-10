@@ -1,0 +1,41 @@
+% Document principal de la documentation système.
+% Compilation : voir Documentation/Backend/README.md (même moteur : pdflatex + bibtex).
+\documentclass[11pt,a4paper,openright]{report}
+\input{preamble}
+
+\begin{document}
+
+\begin{titlepage}
+  \thispagestyle{empty}
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[primary] (current page.north west) rectangle ([yshift=-9.5cm]current page.north east);
+  \end{tikzpicture}
+  \vspace*{2.6cm}
+  {\color{white}\fontsize{30}{36}\selectfont\bfseries Système RAG\\[4pt] Marchés Publics\par}
+  \vspace{0.8cm}
+  {\color{white}\Large Documentation technique du système complet\par}
+  \vspace{4.6cm}
+  {\Large\bfseries Assistant d'analyse des marchés publics au Maroc\par}
+  \vspace{0.6cm}
+  {\large Frontend React, Backend FastAPI, SQLite, Qdrant, bge-m3, Ollama\par}
+  \vfill
+  {\normalsize Documentation destinée aux développeurs, ingénieurs logiciels, encadrants techniques et chercheurs : architecture globale, communication entre composants, flux d'exécution.\par}
+  \vspace{0.6cm}
+  {\small Documentation système, version 3.0.0\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+\clearpage
+
+\pagenumbering{arabic}
+
+\input{chapters/01-system-architecture}
+\input{chapters/02-workflow}
+\input{glossary}
+
+\end{document}

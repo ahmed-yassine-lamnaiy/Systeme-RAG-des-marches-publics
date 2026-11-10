@@ -1,0 +1,26 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.962}{%
+\begin{tikzpicture}[
+  nd/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  dm/.style={draw=primary, fill=white, diamond, align=center, font=\footnotesize, inner sep=1pt},
+  st/.style={circle, fill=primary, inner sep=2.5pt},
+  arr/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[nd] (nNAV) at (0.00,1.69) {Navigateur};
+\node[nd] (nUI) at (5.37,4.22) {React + Vite \\ services/\allowbreak{}api.js};
+\node[nd] (nAPI) at (10.74,0.00) {Couche API \\ routes et deps};
+\node[nd] (nAPP) at (0.00,0.21) {Couche Application \\ cas d'usage};
+\node[nd] (nINF) at (0.00,-1.48) {Couche Infrastructure \\ adapters};
+\node[nd] (nSQL) at (5.37,2.53) {SQLite \\ data/\allowbreak{}meta.db};
+\node[nd] (nFS) at (5.37,0.84) {Fichiers PDF \\ data/\allowbreak{}raw/\allowbreak{}};
+\node[nd] (nQD) at (5.37,-0.85) {Qdrant \\ localhost:6333};
+\node[nd] (nBGE) at (5.37,-2.54) {bge-m3 \\ embeddings 1024 dim.};
+\node[nd] (nOL) at (5.37,-4.23) {Ollama \\ llama3.2:3b};
+\draw[arr] (nNAV) -- (nUI);
+\draw[arr] (nUI) -- node[el] {HTTP JSON Authorization: Bearer} (nAPI);
+\draw[arr] (nINF) -- (nSQL);
+\draw[arr] (nINF) -- (nFS);
+\draw[arr] (nINF) -- (nQD);
+\draw[arr] (nINF) -- (nBGE);
+\draw[arr] (nINF) -- (nOL);
+\end{tikzpicture}}

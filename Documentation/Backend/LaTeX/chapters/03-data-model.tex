@@ -1,0 +1,358 @@
+% Généré par md2latex.py à partir de 03-Data-Model.md. Ne pas modifier à la main.
+\chapter{Modèle de données et sécurité}
+
+\section{Base de données relationnelle (SQLite)}
+
+La base est un fichier SQLite défini par \texttt{DATABASE\_\allowbreak{}URL} (par défaut \texttt{sqlite:/\allowbreak{}/\allowbreak{}/\allowbreak{}data/\allowbreak{}meta.\allowbreak{}db}, relatif au répertoire de lancement). Les tables sont créées par \texttt{Base.\allowbreak{}metadata.\allowbreak{}create\_\allowbreak{}all(engine)} au démarrage ; \textbf{il n'existe pas d'outil de migration} (Alembic). Les évolutions de schéma sont réalisées par script (voir chapitre 9).
+
+\subsection{Tables}
+
+\subsubsection{\texttt{users}}
+
+\begin{longtable}{@{}P{0.151\linewidth}P{0.172\linewidth}P{0.202\linewidth}P{0.405\linewidth}@{}}
+\caption{Tableau : Base de données relationnelle (SQLite)}\\
+\toprule
+\textbf{Colonne} & \textbf{Type SQLAlchemy} & \textbf{Contrainte} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & \texttt{String} & PK & UUID v4 généré par \texttt{Auth\allowbreak{}Service.\allowbreak{}register()} \\
+\texttt{username} & \texttt{String(32)} & \texttt{UNIQUE}, index & Nom normalisé en minuscules \\
+\texttt{password\_\allowbreak{}hash} & \texttt{String} & NOT NULL (implicite) & Hash Argon2id \\
+\texttt{created\_\allowbreak{}at} & \texttt{Date\allowbreak{}Time} & défaut UTC naïf & Date de création \\
+\bottomrule
+\end{longtable}
+
+Aucune \texttt{relationship} avec cascade n'est définie vers les sessions : voir la règle \texttt{RESTRICT} ci-dessous.
+
+\subsubsection{\texttt{auth\_\allowbreak{}tokens}}
+
+\begin{longtable}{@{}P{0.118\linewidth}P{0.096\linewidth}P{0.372\linewidth}P{0.344\linewidth}@{}}
+\caption{Tableau : Base de données relationnelle (SQLite)}\\
+\toprule
+\textbf{Colonne} & \textbf{Type} & \textbf{Contrainte} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{token\_\allowbreak{}hash} & \texttt{String(64)} & PK & SHA-256 hexadécimal du jeton brut \\
+\texttt{user\_\allowbreak{}id} & \texttt{String} & FK \texttt{users.\allowbreak{}id} \texttt{ON DELETE CASCADE}, index & Propriétaire du jeton \\
+\texttt{created\_\allowbreak{}at} & \texttt{Date\allowbreak{}Time} & défaut UTC naïf & Date d'émission \\
+\texttt{expires\_\allowbreak{}at} & \texttt{Date\allowbreak{}Time} & index & Date d'expiration \\
+\bottomrule
+\end{longtable}
+
+\subsubsection{\texttt{sessions}}
+
+\begin{longtable}{@{}P{0.092\linewidth}P{0.075\linewidth}P{0.371\linewidth}P{0.392\linewidth}@{}}
+\caption{Tableau : Base de données relationnelle (SQLite)}\\
+\toprule
+\textbf{Colonne} & \textbf{Type} & \textbf{Contrainte} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & \texttt{String} & PK & UUID v4 ; sert aussi à nommer la collection Qdrant \\
+\texttt{user\_\allowbreak{}id} & \texttt{String} & FK \texttt{users.\allowbreak{}id} \texttt{ON DELETE RESTRICT}, NOT NULL, index & Propriétaire \\
+\texttt{reference} & \texttt{String} & index & Référence libre du marché (saisie par l'utilisateur) \\
+\texttt{mode} & \texttt{String} & défaut \texttt{CLASSIC} & \texttt{CLASSIC} ou \texttt{GUIDED} \\
+\texttt{created\_\allowbreak{}at} & \texttt{Date\allowbreak{}Time} & défaut UTC naïf & Création \\
+\texttt{updated\_\allowbreak{}at} & \texttt{Date\allowbreak{}Time} & défaut UTC naïf, \texttt{onupdate} & Dernière modification \\
+\bottomrule
+\end{longtable}
+
+Relations ORM : \texttt{documents} et \texttt{messages}, avec \texttt{cascade="all, delete-orphan"}.
+
+\subsubsection{\texttt{documents}}
+
+\begin{longtable}{@{}P{0.105\linewidth}P{0.127\linewidth}P{0.282\linewidth}P{0.416\linewidth}@{}}
+\caption{Tableau : Base de données relationnelle (SQLite)}\\
+\toprule
+\textbf{Colonne} & \textbf{Type} & \textbf{Contrainte} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & \texttt{String} & PK & UUID v4 \\
+\texttt{session\_\allowbreak{}id} & \texttt{String} & FK \texttt{sessions.\allowbreak{}id} \texttt{ON DELETE CASCADE}, index & Session d'appartenance \\
+\texttt{nom\_\allowbreak{}fichier} & \texttt{String} &  & Nom d'origine du fichier \\
+\texttt{chemin\_\allowbreak{}disque} & \texttt{String} &  & Chemin du PDF (\texttt{data/\allowbreak{}raw/\allowbreak{}<session\_\allowbreak{}id>/\allowbreak{}<document\_\allowbreak{}id>/\allowbreak{}original.\allowbreak{}pdf}) \\
+\texttt{hash} & \texttt{String} & index & SHA-256 du contenu du fichier \\
+\texttt{type} & \texttt{String} &  & \texttt{numerique} ou \texttt{scanne} (valeur enregistrée : \texttt{numerique} par défaut) \\
+\texttt{statut} & \texttt{String} & index & \texttt{recu}, \texttt{en\_\allowbreak{}traitement} ou \texttt{indexe} (voir chapitre 5) \\
+\texttt{nb\_\allowbreak{}pages} & \texttt{Integer} & défaut 0 & Nombre de pages du PDF \\
+\texttt{phase} & \texttt{String}, nullable &  & Phase du marché (filtre optionnel) \\
+\texttt{category} & \texttt{String}, nullable &  & Catégorie du document (filtre optionnel) \\
+\texttt{cree\_\allowbreak{}le} & \texttt{Date\allowbreak{}Time} & défaut UTC naïf & Date de création \\
+\bottomrule
+\end{longtable}
+
+Relations ORM : \texttt{session} et \texttt{chunks} (\texttt{cascade="all, delete-orphan"}).
+
+\subsubsection{\texttt{chunks}}
+
+\begin{longtable}{@{}P{0.125\linewidth}P{0.133\linewidth}P{0.302\linewidth}P{0.370\linewidth}@{}}
+\caption{Tableau : Base de données relationnelle (SQLite)}\\
+\toprule
+\textbf{Colonne} & \textbf{Type} & \textbf{Contrainte} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & \texttt{String} & PK & UUID v4 du chunk, identique à l'ID du point Qdrant \\
+\texttt{document\_\allowbreak{}id} & \texttt{String} & FK \texttt{documents.\allowbreak{}id} \texttt{ON DELETE CASCADE}, index & Document source \\
+\texttt{page} & \texttt{Integer} &  & Numéro de page (base 1) \\
+\texttt{position} & \texttt{Integer} &  & Ordre du chunk dans le document \\
+\texttt{id\_\allowbreak{}point\_\allowbreak{}qdrant} & \texttt{String} &  & Identifiant du point Qdrant (égal à \texttt{id}) \\
+\texttt{element\_\allowbreak{}type} & \texttt{String}, nullable &  & \texttt{TABLE}, \texttt{PARAGRAPH}, \texttt{HEADING} ou \texttt{KEY\_\allowbreak{}VALUE} \\
+\texttt{phase} & \texttt{String}, nullable &  & Hérité du document \\
+\texttt{category} & \texttt{String}, nullable &  & Hérité du document \\
+\bottomrule
+\end{longtable}
+
+Le texte des chunks n'est \textbf{pas} stocké dans SQLite : il réside dans le payload Qdrant.
+
+\subsubsection{\texttt{messages}}
+
+\begin{longtable}{@{}P{0.131\linewidth}P{0.074\linewidth}P{0.310\linewidth}P{0.415\linewidth}@{}}
+\caption{Tableau : Base de données relationnelle (SQLite)}\\
+\toprule
+\textbf{Colonne} & \textbf{Type} & \textbf{Contrainte} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & \texttt{String} & PK & UUID v4 \\
+\texttt{session\_\allowbreak{}id} & \texttt{String} & FK \texttt{sessions.\allowbreak{}id} \texttt{ON DELETE CASCADE}, index & Session d'appartenance \\
+\texttt{role} & \texttt{String} &  & \texttt{user} ou \texttt{assistant} \\
+\texttt{content} & \texttt{Text} &  & Texte de la question ou de la réponse \\
+\texttt{score\_\allowbreak{}confiance} & \texttt{Float} & défaut 0.0 & Colonne présente, \textbf{jamais renseignée} par le code actuel \\
+\texttt{created\_\allowbreak{}at} & \texttt{Date\allowbreak{}Time} & défaut UTC naïf & Horodatage \\
+\bottomrule
+\end{longtable}
+
+\subsection{Diagramme ERD}
+
+\begin{figure}[H]
+\centering
+\input{figures/be-03-01}
+\caption{Diagramme : Base de données relationnelle (SQLite)}
+\end{figure}
+
+\subsection{Contraintes d'intégrité}
+
+\begin{itemize}
+\item \textbf{Clés étrangères actives.} Le PRAGMA \texttt{foreign\_\allowbreak{}keys=ON} est appliqué à chaque connexion (voir 3.4).
+\item \textbf{\texttt{CASCADE}} : la suppression d'une session supprime ses documents, ses chunks (via les documents) et ses messages. La suppression d'un utilisateur supprime ses jetons.
+\item \textbf{\texttt{RESTRICT}} : \texttt{sessions.\allowbreak{}user\_\allowbreak{}id} interdit la suppression SQL d'un utilisateur possédant des sessions. Une telle suppression laisserait des collections Qdrant et des fichiers orphelins. Le test \texttt{test\_\allowbreak{}a13\_\allowbreak{}user\_\allowbreak{}with\_\allowbreak{}sessions\_\allowbreak{}cannot\_\allowbreak{}be\_\allowbreak{}deleted\_\allowbreak{}by\_\allowbreak{}sql} vérifie ce comportement.
+\item \textbf{Unicité} : \texttt{users.\allowbreak{}username} est unique. Le nom est normalisé en minuscules avant insertion, ce qui rend l'unicité insensible à la casse.
+\end{itemize}
+
+\subsection{Opérations CRUD par dépôt}
+
+\begin{longtable}{@{}P{0.148\linewidth}P{0.235\linewidth}P{0.205\linewidth}P{0.158\linewidth}P{0.184\linewidth}@{}}
+\caption{Tableau : Base de données relationnelle (SQLite)}\\
+\toprule
+\textbf{Dépôt} & \textbf{Create} & \textbf{Read} & \textbf{Update} & \textbf{Delete} \\
+\midrule
+\endhead
+\texttt{Sqlite\allowbreak{}User\allowbreak{}Repository} & \texttt{create} (lève \texttt{Username\allowbreak{}Taken\allowbreak{}Error} sur doublon) & \texttt{get}, \texttt{get\_\allowbreak{}by\_\allowbreak{}username} & \texttt{update\_\allowbreak{}password\_\allowbreak{}hash} (rehash) & — \\
+\texttt{Sqlite\allowbreak{}Auth\allowbreak{}Token\allowbreak{}Repository} & \texttt{add} & \texttt{get} & — & \texttt{delete} (idempotent), \texttt{purge\_\allowbreak{}expired} \\
+\texttt{Sqlite\allowbreak{}Session\allowbreak{}Repository} & \texttt{create} & \texttt{get} (interne), \texttt{get\_\allowbreak{}owned}, \texttt{list\_\allowbreak{}by\_\allowbreak{}user} & \texttt{touch} (non utilisé) & \texttt{delete} (cascade) \\
+\texttt{Sqlite\allowbreak{}Document\allowbreak{}Repository} & \texttt{create\_\allowbreak{}document}, \texttt{save\_\allowbreak{}chunks} & \texttt{get\_\allowbreak{}document}, \texttt{list\_\allowbreak{}documents} & \texttt{update\_\allowbreak{}status} & \texttt{delete\_\allowbreak{}document} \\
+\texttt{Sqlite\allowbreak{}Message\allowbreak{}Repository} & \texttt{add} & \texttt{list} & — & — (supprimés par cascade) \\
+\bottomrule
+\end{longtable}
+
+\section{Isolation des données}
+
+L'isolation repose sur plusieurs barrières indépendantes. Chacune est vérifiée par au moins un test.
+
+\subsection{Identification du propriétaire}
+
+Le propriétaire d'une ressource est déterminé exclusivement par le jeton :
+
+\begin{enumerate}[start=1]
+\item \texttt{get\_\allowbreak{}bearer\_\allowbreak{}token()} extrait le jeton de l'en-tête \texttt{Authorization: Bearer}.
+\item \texttt{get\_\allowbreak{}current\_\allowbreak{}user()} appelle \texttt{Auth\allowbreak{}Service.\allowbreak{}authenticate()}, qui retourne le \texttt{User} associé au jeton.
+\item Le \texttt{user.\allowbreak{}id} est ensuite transmis aux cas d'usage (\texttt{Session\allowbreak{}Service.\allowbreak{}create(user.\allowbreak{}id, .\allowbreak{}.\allowbreak{}.\allowbreak{})}, \texttt{Session\allowbreak{}Service.\allowbreak{}list(user.\allowbreak{}id)}).
+\end{enumerate}
+
+Le client ne transmet jamais de \texttt{user\_\allowbreak{}id} dans le corps d'une requête.
+
+\subsection{Barrière 1 : contrôle de propriété de la session}
+
+\texttt{get\_\allowbreak{}session\_\allowbreak{}or\_\allowbreak{}404()} (dans \texttt{api/\allowbreak{}deps.\allowbreak{}py}) est injectée dans chaque endpoint qui porte un \texttt{session\_\allowbreak{}id}. Elle appelle \texttt{Session\allowbreak{}Repository.\allowbreak{}get\_\allowbreak{}owned(session\_\allowbreak{}id, user\_\allowbreak{}id)}, dont la requête SQL filtre sur \textbf{les deux} champs. Si la session n'existe pas \textbf{ou} appartient à un autre utilisateur, la réponse est \texttt{404 Session introuvable}. L'existence d'une session d'un autre utilisateur n'est donc jamais révélée.
+
+Qdrant n'est jamais sollicité avant cette validation.
+
+\subsection{Barrière 2 : garde-fous dans les dépôts}
+
+Même après la validation de la session, chaque dépôt vérifie à nouveau l'appartenance :
+
+\begin{itemize}
+\item \texttt{Sqlite\allowbreak{}Document\allowbreak{}Repository.\allowbreak{}get\_\allowbreak{}document(session\_\allowbreak{}id, document\_\allowbreak{}id)} retourne \texttt{None} si le document n'appartient pas à la session demandée.
+\item \texttt{Sqlite\allowbreak{}Document\allowbreak{}Repository.\allowbreak{}delete\_\allowbreak{}document(session\_\allowbreak{}id, document\_\allowbreak{}id)} ne supprime que si \texttt{doc.\allowbreak{}session\_\allowbreak{}id == session\_\allowbreak{}id}.
+\item \texttt{Sqlite\allowbreak{}Message\allowbreak{}Repository.\allowbreak{}list(session\_\allowbreak{}id)} filtre sur \texttt{session\_\allowbreak{}id}.
+\end{itemize}
+
+\subsection{Barrière 3 : stockage vectoriel par session}
+
+Une collection Qdrant distincte existe par session, nommée \texttt{session\_\allowbreak{}<session\_\allowbreak{}id>} par \texttt{get\_\allowbreak{}session\_\allowbreak{}collection\_\allowbreak{}name()}. C'est le \textbf{seul} endroit où ce nom est construit. Le port \texttt{Session\allowbreak{}Vector\allowbreak{}Store} ne propose aucune opération globale : chaque méthode reçoit un \texttt{session\_\allowbreak{}id}. La recherche ne peut donc interroger qu'une seule session à la fois.
+
+\subsection{Barrière 4 : stockage fichier par session}
+
+Les PDF sont rangés dans \texttt{data/\allowbreak{}raw/\allowbreak{}<session\_\allowbreak{}id>/\allowbreak{}<document\_\allowbreak{}id>/\allowbreak{}original.\allowbreak{}pdf}. La suppression d'une session supprime \texttt{data/\allowbreak{}raw/\allowbreak{}<session\_\allowbreak{}id>/\allowbreak{}}. Deux sessions peuvent contenir un fichier de même nom sans collision, car l'unicité vient des identifiants UUID.
+
+\subsection{Transmission de l'identité entre les couches}
+
+\begin{longtable}{@{}P{0.167\linewidth}P{0.534\linewidth}P{0.230\linewidth}@{}}
+\caption{Tableau : Isolation des données}\\
+\toprule
+\textbf{Couche} & \textbf{Ce qui est transmis} & \textbf{Source} \\
+\midrule
+\endhead
+API & \texttt{User} (via \texttt{Depends(get\_\allowbreak{}current\_\allowbreak{}user)}) & Jeton Bearer \\
+API & \texttt{Session} validée (via \texttt{Depends(get\_\allowbreak{}session\_\allowbreak{}or\_\allowbreak{}404)}) & \texttt{user.\allowbreak{}id} + \texttt{session\_\allowbreak{}id} \\
+Application & \texttt{user\_\allowbreak{}id} (création) ou \texttt{session\_\allowbreak{}id} (opérations) & Route \\
+Domain & Identifiants de session et de document & Application \\
+Infrastructure & Filtres SQL \texttt{user\_\allowbreak{}id} / \texttt{session\_\allowbreak{}id}, nom de collection & Ports \\
+\bottomrule
+\end{longtable}
+
+\subsection{Tests d'isolation}
+
+\begin{longtable}{@{}P{0.410\linewidth}P{0.520\linewidth}@{}}
+\caption{Tableau : Isolation des données}\\
+\toprule
+\textbf{Test} & \textbf{Vérification} \\
+\midrule
+\endhead
+\texttt{test\_\allowbreak{}1\_\allowbreak{}two\_\allowbreak{}sessions\_\allowbreak{}have\_\allowbreak{}isolated\_\allowbreak{}collections} & Deux sessions ont deux collections distinctes \\
+\texttt{test\_\allowbreak{}3\_\allowbreak{}cross\_\allowbreak{}session\_\allowbreak{}isolation} & Une recherche dans une session ne retourne aucun passage d'une autre \\
+\texttt{test\_\allowbreak{}6\_\allowbreak{}other\_\allowbreak{}session\_\allowbreak{}intact\_\allowbreak{}after\_\allowbreak{}delete} & La suppression d'une session n'altère pas les autres \\
+\texttt{test\_\allowbreak{}7\_\allowbreak{}same\_\allowbreak{}filename\_\allowbreak{}no\_\allowbreak{}collision} & Deux fichiers homonymes restent séparés \\
+\texttt{test\_\allowbreak{}http\_\allowbreak{}cross\_\allowbreak{}session\_\allowbreak{}isolation} & Accès HTTP croisé refusé \\
+\texttt{test\_\allowbreak{}a5\_\allowbreak{}session\_\allowbreak{}list\_\allowbreak{}is\_\allowbreak{}scoped\_\allowbreak{}to\_\allowbreak{}owner} & La liste ne contient que les sessions du demandeur \\
+\texttt{test\_\allowbreak{}a6\_\allowbreak{}foreign\_\allowbreak{}session\_\allowbreak{}is\_\allowbreak{}404\_\allowbreak{}and\_\allowbreak{}untouched} & Session d'autrui : 404 et données intactes \\
+\texttt{test\_\allowbreak{}a7\_\allowbreak{}foreign\_\allowbreak{}session\_\allowbreak{}content\_\allowbreak{}is\_\allowbreak{}unreachable} & Documents, messages et questions d'autrui inaccessibles \\
+\bottomrule
+\end{longtable}
+
+\section{Stockage vectoriel (Qdrant)}
+
+L'adapter \texttt{Qdrant\allowbreak{}Session\allowbreak{}Vector\allowbreak{}Store} (\texttt{infrastructure/\allowbreak{}vectorstore/\allowbreak{}qdrant\_\allowbreak{}store.\allowbreak{}py}) implémente le port \texttt{Session\allowbreak{}Vector\allowbreak{}Store}.
+
+\subsection{Organisation des collections}
+
+\begin{longtable}{@{}P{0.249\linewidth}P{0.413\linewidth}P{0.268\linewidth}@{}}
+\caption{Tableau : Stockage vectoriel (Qdrant)}\\
+\toprule
+\textbf{Paramètre} & \textbf{Valeur} & \textbf{Source} \\
+\midrule
+\endhead
+Nom & \texttt{session\_\allowbreak{}<session\_\allowbreak{}id>} & \texttt{domain/\allowbreak{}collections.\allowbreak{}py} \\
+Taille du vecteur & \texttt{EMBEDDING\_\allowbreak{}DIM} (1024 par défaut) & \texttt{config.\allowbreak{}py} \\
+Distance & \texttt{cosine} (variable \texttt{QDRANT\_\allowbreak{}DISTANCE}) & \texttt{config.\allowbreak{}py}, \texttt{Distance.\allowbreak{}COSINE} \\
+Index de payload (KEYWORD) & \texttt{document\_\allowbreak{}id}, \texttt{phase}, \texttt{category}, \texttt{element\_\allowbreak{}type} & \texttt{\_\allowbreak{}INDEXED\_\allowbreak{}FIELDS} \\
+\bottomrule
+\end{longtable}
+
+Lors de la création, si la collection existe déjà, elle est réutilisée \textbf{après vérification de sa dimension} : une dimension différente lève \texttt{Value\allowbreak{}Error} et la réutilisation est refusée. Les index de payload sont créés s'ils sont absents ; une erreur réelle est journalisée au niveau \texttt{ERROR} sans faire échouer la création.
+
+\subsection{Structure d'un point}
+
+Chaque chunk est un point Qdrant :
+
+\begin{longtable}{@{}P{0.287\linewidth}P{0.643\linewidth}@{}}
+\caption{Tableau : Stockage vectoriel (Qdrant)}\\
+\toprule
+\textbf{Champ} & \textbf{Contenu} \\
+\midrule
+\endhead
+\texttt{id} & UUID du chunk (identique à \texttt{chunks.\allowbreak{}id}) \\
+\texttt{vector} & Embedding bge-m3, 1024 valeurs flottantes \\
+\texttt{payload.\allowbreak{}chunk\_\allowbreak{}id} & UUID du chunk \\
+\texttt{payload.\allowbreak{}document\_\allowbreak{}id} & UUID du document \\
+\texttt{payload.\allowbreak{}filename} & Nom du fichier d'origine \\
+\texttt{payload.\allowbreak{}page} & Numéro de page \\
+\texttt{payload.\allowbreak{}position} & Position du chunk \\
+\texttt{payload.\allowbreak{}element\_\allowbreak{}type} & Type de bloc (\texttt{TABLE}, \texttt{PARAGRAPH}, \texttt{HEADING}, \texttt{KEY\_\allowbreak{}VALUE}) \\
+\texttt{payload.\allowbreak{}phase} & Phase du document (peut être \texttt{null}) \\
+\texttt{payload.\allowbreak{}category} & Catégorie du document (peut être \texttt{null}) \\
+\texttt{payload.\allowbreak{}texte} & Texte du chunk \\
+\bottomrule
+\end{longtable}
+
+\subsection{Opérations}
+
+\begin{longtable}{@{}P{0.186\linewidth}P{0.335\linewidth}P{0.409\linewidth}@{}}
+\caption{Tableau : Stockage vectoriel (Qdrant)}\\
+\toprule
+\textbf{Opération} & \textbf{Méthode} & \textbf{Comportement} \\
+\midrule
+\endhead
+Création & \texttt{create\_\allowbreak{}collection(session\_\allowbreak{}id)} & Idempotente. Crée la collection et les index. \\
+Suppression de collection & \texttt{delete\_\allowbreak{}collection(session\_\allowbreak{}id)} & Idempotente (absence journalisée en \texttt{WARNING}). \\
+Existence & \texttt{collection\_\allowbreak{}exists(session\_\allowbreak{}id)} & Booléen. \\
+Insertion / mise à jour & \texttt{upsert(session\_\allowbreak{}id, chunks, vectors)} & \texttt{Point\allowbreak{}Struct} avec \texttt{id = chunk.\allowbreak{}id} : une réinsertion remplace le point. \\
+Recherche & \texttt{search(session\_\allowbreak{}id, vector, top\_\allowbreak{}k, phase, category)} & \texttt{query\_\allowbreak{}points} avec filtre \texttt{must} sur \texttt{phase} et \texttt{category} si fournis. \\
+Suppression d'un document & \texttt{delete\_\allowbreak{}document(session\_\allowbreak{}id, document\_\allowbreak{}id)} & Supprime les points dont \texttt{document\_\allowbreak{}id} correspond. La collection est conservée. \\
+\bottomrule
+\end{longtable}
+
+Le client Qdrant est créé avec \texttt{Qdrant\allowbreak{}Client(url=.\allowbreak{}.\allowbreak{}.\allowbreak{})}. Dans les tests, il utilise \texttt{location=":memory:"}.
+
+\section{Stockage et gestion des transactions}
+
+\subsection{Configuration SQLite}
+
+\texttt{build\_\allowbreak{}engine()} (\texttt{infrastructure/\allowbreak{}db/\allowbreak{}session.\allowbreak{}py}) applique les paramètres suivants :
+
+\begin{longtable}{@{}P{0.225\linewidth}P{0.099\linewidth}P{0.606\linewidth}@{}}
+\caption{Tableau : Stockage et gestion des transactions}\\
+\toprule
+\textbf{Paramètre} & \textbf{Valeur} & \textbf{Effet} \\
+\midrule
+\endhead
+\texttt{connect\_\allowbreak{}args.\allowbreak{}timeout} & 30 s & Délai de l'attente driver \\
+\texttt{check\_\allowbreak{}same\_\allowbreak{}thread} & \texttt{False} & Connexions utilisables depuis plusieurs threads (Uvicorn, thread de préchauffage) \\
+\texttt{pool\_\allowbreak{}pre\_\allowbreak{}ping} & \texttt{True} & Vérifie la connexion avant usage \\
+\texttt{PRAGMA foreign\_\allowbreak{}keys} & \texttt{ON} & Active les contraintes et les cascades \\
+\texttt{PRAGMA journal\_\allowbreak{}mode} & \texttt{WAL} & Lecteurs concurrents et un écrivain sans verrou global \\
+\texttt{PRAGMA synchronous} & \texttt{NORMAL} & Compromis performance et durabilité adapté au WAL \\
+\texttt{PRAGMA busy\_\allowbreak{}timeout} & \texttt{30000} ms & Attente au lieu d'une erreur « database is locked » \\
+\bottomrule
+\end{longtable}
+
+\subsection{Sessions SQLAlchemy courtes}
+
+\texttt{build\_\allowbreak{}session\_\allowbreak{}factory()} crée une fabrique avec \texttt{autoflush=False}, \texttt{expire\_\allowbreak{}on\_\allowbreak{}commit=False}. Chaque méthode de dépôt suit le schéma : ouverture, opérations, \texttt{commit()}, fermeture par le bloc \texttt{with}. Aucune transaction n'englobe le parsing PDF, les embeddings ou les appels Qdrant. Cette règle explique la stratégie de compensation décrite au chapitre 5.
+
+\subsection{Gestion des erreurs de contrainte}
+
+\begin{itemize}
+\item Une insertion en doublon de \texttt{users.\allowbreak{}username} lève \texttt{Integrity\allowbreak{}Error}, convertie en \texttt{Username\allowbreak{}Taken\allowbreak{}Error} par \texttt{Sqlite\allowbreak{}User\allowbreak{}Repository.\allowbreak{}create()}.
+\item Une suppression SQL d'un utilisateur ayant des sessions échoue à cause de \texttt{RESTRICT}.
+\end{itemize}
+
+\subsection{Lecture et écriture}
+
+\begin{itemize}
+\item Les lectures ne modifient pas les données. La suppression d'un jeton expiré est déclenchée par \texttt{Auth\allowbreak{}Service.\allowbreak{}authenticate()}, et non par le dépôt.
+\item Les écritures sont validées immédiatement (\texttt{commit()} dans chaque méthode).
+\end{itemize}
+
+\section{Sécurité : résumé des mécanismes}
+
+\begin{longtable}{@{}P{0.222\linewidth}P{0.456\linewidth}P{0.252\linewidth}@{}}
+\caption{Tableau : Sécurité : résumé des mécanismes}\\
+\toprule
+\textbf{Mécanisme} & \textbf{Implémentation} & \textbf{Référence} \\
+\midrule
+\endhead
+Hachage des mots de passe & Argon2id via \texttt{argon2-cffi} (\texttt{Password\allowbreak{}Hasher} par défaut) & \texttt{password\_\allowbreak{}hasher.\allowbreak{}py} \\
+Rehash automatique & \texttt{check\_\allowbreak{}needs\_\allowbreak{}rehash} à la connexion réussie & \texttt{auth\_\allowbreak{}service.\allowbreak{}login()} \\
+Jetons opaques & \texttt{secrets.\allowbreak{}token\_\allowbreak{}urlsafe(32)}, renvoyé une seule fois & \texttt{auth\_\allowbreak{}service.\allowbreak{}py} \\
+Stockage des jetons & SHA-256 hexadécimal (64 caractères) & \texttt{hash\_\allowbreak{}token()} \\
+Expiration & \texttt{expires\_\allowbreak{}at = now + AUTH\_\allowbreak{}TOKEN\_\allowbreak{}TTL\_\allowbreak{}MINUTES} & \texttt{auth\_\allowbreak{}service.\allowbreak{}py} \\
+Révocation & Suppression de la ligne \texttt{auth\_\allowbreak{}tokens} au \texttt{logout} & \texttt{auth\_\allowbreak{}service.\allowbreak{}logout()} \\
+Anti brute-force & Fenêtre glissante par nom d'utilisateur (en mémoire) & \texttt{auth\_\allowbreak{}service.\allowbreak{}\_\allowbreak{}ensure\_\allowbreak{}not\_\allowbreak{}locked()} \\
+Anti-énumération & Vérification factice d'un hash si le compte n'existe pas & \texttt{\_\allowbreak{}dummy\_\allowbreak{}hash} \\
+Fail-closed & Routeurs protégés par \texttt{Depends(get\_\allowbreak{}current\_\allowbreak{}user)} & \texttt{main.\allowbreak{}py} \\
+Isolation & Voir 3.2 & — \\
+Confidentialité des erreurs & Messages de connexion identiques pour compte inconnu et mot de passe faux & \texttt{\_\allowbreak{}INVALID} \\
+\bottomrule
+\end{longtable}
+
+Le backend n'implémente pas de chiffrement des fichiers PDF au repos, ni de rotation automatique des clés. Le serveur écoute par défaut sur \texttt{127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1} dans le script de lancement, et le protocole est HTTP en clair.
+

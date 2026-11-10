@@ -1,0 +1,16 @@
+% Généré par md2latex.py à partir d'un diagramme Mermaid.
+\scalebox{0.722}{%
+\begin{tikzpicture}[
+  nd/.style={draw=primary, fill=accent, rounded corners=2pt, align=center, font=\small, inner sep=3pt},
+  dm/.style={draw=primary, fill=white, diamond, align=center, font=\footnotesize, inner sep=1pt},
+  st/.style={circle, fill=primary, inner sep=2.5pt},
+  arr/.style={->, >=stealth, draw=black!70, line width=0.5pt},
+  el/.style={font=\tiny, fill=white, inner sep=1pt}]
+\node[nd] (nU) at (0.00,0.00) {Utilisateur \\ navigateur};
+\node[nd] (nFE) at (5.37,0.00) {Frontend React /\allowbreak{} Vite \\ http:/\allowbreak{}/\allowbreak{}localhost:5173};
+\node[nd] (nBE) at (10.74,0.00) {Backend Fast\-API \\ http:/\allowbreak{}/\allowbreak{}localhost:8000};
+\node[nd] (nDB) at (16.11,0.00) {SQLite, Qdrant, \\ fichiers, Ollama};
+\draw[arr] (nU) -- (nFE);
+\draw[arr] (nFE) -- node[el] {HTTP JSON Authorization: Bearer} (nBE);
+\draw[arr] (nBE) -- (nDB);
+\end{tikzpicture}}
